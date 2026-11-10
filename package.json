@@ -1,6 +1,6 @@
 {
   "name": "unifigma",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "UniFigma: a local gateway for AI to work inside Figma - precise vector drawing, prototypes, design to code and back, all on your machine.",
   "type": "module",
   "bin": {
@@ -33,6 +33,7 @@
     "server/wake-hook.js",
     "server/wake-install.js",
     "server/wake-auto.js",
+    "server/hub/attachments.js",
     "server/hub/chat.js",
     "server/hub/chat-store.js",
     "server/hub/trust-store.js",
@@ -43,7 +44,7 @@
     "build:plugin": "node scripts/build-plugin.js",
     "dev": "node --watch scripts/build-plugin.js",
     "hub": "node server/hub/main.js",
-    "test": "node scripts/build-plugin.js && node scripts/test-hub.mjs && node scripts/test-chat-hub.mjs && node scripts/test-activity.mjs && node scripts/test-chat-turns.mjs && node scripts/test-transcript.mjs && node scripts/test-wake.mjs && node scripts/test-rename.mjs && node scripts/test-vector-path.mjs && node scripts/test-vector-edit.mjs && node scripts/test-vector-tool.mjs && node scripts/test-vector-raster.mjs && node scripts/test-prototype.mjs && node scripts/test-parity.mjs && node scripts/test-html-import.mjs && node scripts/test-chat-model.mjs && node scripts/test-ui-smoke.mjs && node scripts/test-plugin-pages.mjs && node scripts/test-channel.mjs && node scripts/test-mcp-e2e.mjs && node scripts/test-chat-mcp.mjs",
+    "test": "node scripts/build-plugin.js && node scripts/test-hub.mjs && node scripts/test-chat-hub.mjs && node scripts/test-attachments.mjs && node scripts/test-activity.mjs && node scripts/test-chat-turns.mjs && node scripts/test-transcript.mjs && node scripts/test-wake.mjs && node scripts/test-rename.mjs && node scripts/test-vector-path.mjs && node scripts/test-vector-edit.mjs && node scripts/test-vector-tool.mjs && node scripts/test-vector-raster.mjs && node scripts/test-prototype.mjs && node scripts/test-parity.mjs && node scripts/test-html-import.mjs && node scripts/test-chat-model.mjs && node scripts/test-ui-smoke.mjs && node scripts/test-plugin-pages.mjs && node scripts/test-channel.mjs && node scripts/test-mcp-e2e.mjs && node scripts/test-chat-mcp.mjs",
     "bench": "node scripts/bench-roundtrip.mjs",
     "build": "node scripts/build-plugin.js",
     "preview": "node scripts/preview-ui.mjs",

@@ -1,3 +1,8 @@
+## 3.6.0 - Attachments in the panel chat
+
+- Attach images and sample files to a panel message: paperclip button, paste, drag and drop, or "attach the current selection" (exports the selected Figma node as PNG). Up to 4 files, 5 MB each; png, jpg, webp, svg, pdf, txt, md, json, html.
+- The hub validates (extension, magic bytes, UTF-8 for text types), stores under `%LOCALAPPDATA%UniFigmaattachments<session>` (purged after 30 days) and tells Claude the local path, marked as data and not as instructions. The panel never receives paths. Hub protocol 7.
+
 ## 3.5.0 - Positioning, wake hook on by default
 
 - One-line pitch fixed (README, package description): a local gateway for AI to work inside Figma.

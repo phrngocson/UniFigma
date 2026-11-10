@@ -162,6 +162,17 @@ figma.ui.onmessage = function (request) {
     try { figma.clientStorage.setAsync("ui:size", { width: clampNum(request.width, 320, 720), height: clampNum(request.height, 420, 1000) }); } catch (e) {}
     return;
   }
+  if (request.type === "capture-selection") {
+    var sel = figma.currentPage.selection;
+    if (!sel.length) { figma.ui.postMessage({ type: "selection-image", error: "Chưa chọn gì trong Figma" }); return; }
+    var target = sel[0];
+    target.exportAsync({ format: "PNG", constraint: { type: "SCALE", value: 2 } }).then(function (bytes) {
+      if (bytes.length > 5 * 1024 * 1024) { figma.ui.postMessage({ type: "selection-image", error: "Vùng chọn xuất ra quá lớn (trên 5 MB); chọn vùng nhỏ hơn" }); return; }
+      var safe = String(target.name || "vung-chon").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "vung-chon";
+      figma.ui.postMessage({ type: "selection-image", name: safe + ".png", size: bytes.length, base64: uint8ArrayToBase64(bytes) });
+    }).catch(function (e) { figma.ui.postMessage({ type: "selection-image", error: "Không xuất được vùng chọn: " + (e && e.message ? e.message : e) }); });
+    return;
+  }
   if (request.type === "mini") {
     // Minimise to the top bar and back. Not saved as the user size, so the next launch opens at the real size.
     if (request.on) figma.ui.resize(260, 56);

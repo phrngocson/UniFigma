@@ -32,7 +32,15 @@
     <button id="hint-btn" type="button"></button>
   </div>
 
+  <div class="attachbar" id="attachbar" hidden></div>
   <footer class="composer">
+    <button class="tool" id="attach" type="button" aria-label="Đính kèm ảnh hoặc tệp" title="Đính kèm ảnh hoặc tệp">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>
+    </button>
+    <button class="tool" id="attach-sel" type="button" aria-label="Đính kèm vùng đang chọn trong Figma" title="Đính kèm vùng đang chọn trong Figma">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+    </button>
+    <input type="file" id="file-input" multiple hidden accept=".png,.jpg,.jpeg,.webp,.svg,.pdf,.txt,.md,.json,.html">
     <textarea id="input" rows="1" placeholder="Nhắn cho Claude" aria-label="Tin nhắn"></textarea>
     <button id="send" aria-label="Gửi" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>

@@ -157,6 +157,22 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 }
 #input::placeholder { color: var(--text-2); }
 #send { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: transform 0.12s var(--ease), opacity 0.15s; }
+.tool { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+.tool:hover { background: var(--code-bg); color: var(--text); }
+.tool svg { width: 20px; height: 20px; }
+.attachbar { flex: none; display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 12px 0; background: var(--bg); border-top: 0.5px solid var(--line); }
+.chip { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px 4px 4px; border-radius: 12px; background: var(--bg-2); font-size: 12px; }
+.chip img, .chip .ico { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; flex: none; background: var(--code-bg); display: grid; place-items: center; font-weight: 600; color: var(--text-2); font-size: 10px; }
+.chip .nm { min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .sz { color: var(--text-2); }
+.chip button { width: 24px; height: 24px; border-radius: 50%; color: var(--text-2); display: grid; place-items: center; }
+.chip button:hover { background: var(--code-bg); color: var(--text); }
+.attachbar .err { flex-basis: 100%; font-size: 12px; color: var(--bad); }
+.files { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.files .chip { background: rgba(0, 0, 0, 0.08); }
+.out .files .chip { background: rgba(255, 255, 255, 0.2); }
+.files img.thumb { max-width: 220px; max-height: 160px; border-radius: 10px; width: auto; height: auto; }
+.dropping #app::after { content: "Thả tệp để đính kèm"; position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--scrim); color: #fff; font-weight: 600; pointer-events: none; }
 #send:active { transform: scale(0.9); }
 #send:disabled { opacity: 0.35; cursor: default; }
 #send svg { width: 18px; height: 18px; }

@@ -142,14 +142,20 @@
   }
 
   // ── sending ───────────────────────────────────────────────────────────────
-  function transmit(m) { sendToHub({ t: "chat.send", cid: m.cid, text: m.text }); }
+  function transmit(m) {
+    var out = { t: "chat.send", cid: m.cid, text: m.hasText === false ? "" : m.text };
+    if (m.files && m.files.length) out.files = m.files.map(function (f) { return { name: f.name, data: f.data }; });
+    sendToHub(out);
+  }
 
   function sendMessage() {
     var input = $("input");
-    var text = input.value;
-    if (!M.canSend(text)) return;
+    var text = input.value, files = S.attach.slice();
+    if (!M.canSend(text, files.length)) return;
     var cid = "c" + rand(10);
-    var local = { id: "local-" + cid, cid: cid, from: "user", ts: Date.now(), text: text.trim(), state: "pending" };
+    var local = { id: "local-" + cid, cid: cid, from: "user", ts: Date.now(), text: text.trim() || "(tệp đính kèm)", hasText: text.trim().length > 0, state: "pending" };
+    if (files.length) { local.files = files; local.attachments = files.map(function (f) { return { name: f.name, type: f.type, size: f.size, preview: f.preview }; }); }
+    S.attach = []; renderAttach();
     S.msgs = M.mergeMessage(S.msgs, local);
     input.value = ""; autoGrow(); updateSend(); saveDraft("");
     transmit(local);
@@ -284,12 +290,17 @@
 
   function bubbleNode(item) {
     var m = item.msg, key = keyOf(m);
-    var sig = [m.text, m.state, item.groupStart, item.groupEnd, m.from, m.origin].join("\u0001");
+    var sig = [m.text, m.state, item.groupStart, item.groupEnd, m.from, m.origin, (m.attachments || []).length].join("\u0001");
     var cached = S.nodes.get(key);
     if (cached && cached.sig === sig) return cached.el;
     var row = el("div", "row " + (m.from === "user" ? "out" : "in") + (item.groupStart ? " gs" : "") + (item.groupEnd ? " ge" : "") + (S.settled && !cached ? " enter" : ""));
     var b = el("div", "bubble" + (m.state === "failed" ? " failed" : ""));
-    b.appendChild(renderBlocks(m.text));
+    if (!(m.attachments && m.attachments.length && m.text === "(tệp đính kèm)")) b.appendChild(renderBlocks(m.text));
+    if (m.attachments && m.attachments.length) {
+      var fl = el("div", "files");
+      m.attachments.forEach(function (a) { fl.appendChild(fileChip(a, false)); });
+      b.appendChild(fl);
+    }
     if (m.origin === "claude") {                 // a request typed in the Claude session, not in this panel
       var stack = el("div", "stack");
       stack.appendChild(el("div", "cap", "Từ phiên Claude"));
@@ -438,7 +449,64 @@
 
   // ── composer ──────────────────────────────────────────────────────────────
   function autoGrow() { var i = $("input"); i.style.height = "auto"; i.style.height = Math.min(i.scrollHeight + 2, 112) + "px"; }
-  function updateSend() { $("send").disabled = !M.canSend($("input").value); }
+  function updateSend() { $("send").disabled = !M.canSend($("input").value, S.attach.length); }
+
+  // ── attachments ───────────────────────────────────────────────────────────
+  var ATTACH_OK = ["png", "jpg", "jpeg", "webp", "svg", "pdf", "txt", "md", "json", "html"], MAX_FILES = 4, MAX_BYTES = 5 * 1024 * 1024;
+  S.attach = [];
+  function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function extOf(name) { var p = String(name).split("."); return p.length > 1 ? p.pop().toLowerCase() : ""; }
+  function fileChip(a, removable) {
+    var c = el("div", "chip");
+    if (a.preview) { var im = document.createElement("img"); im.src = a.preview; im.alt = ""; c.appendChild(im); }
+    else c.appendChild(el("span", "ico", extOf(a.name).toUpperCase().slice(0, 4)));
+    c.appendChild(el("span", "nm", a.name)); c.appendChild(el("span", "sz", fmtSize(a.size)));
+    if (removable) {
+      var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Bỏ " + a.name);
+      x.addEventListener("click", function () { S.attach = S.attach.filter(function (f) { return f !== a; }); renderAttach(); updateSend(); });
+      c.appendChild(x);
+    }
+    return c;
+  }
+  function renderAttach(err) {
+    var bar = $("attachbar"); bar.textContent = "";
+    S.attach.forEach(function (a) { bar.appendChild(fileChip(a, true)); });
+    if (err) bar.appendChild(el("div", "err", err));
+    bar.hidden = !(S.attach.length || err);
+    if (err) setTimeout(function () { if (!S.attach.length) renderAttach(); else bar.querySelectorAll(".err").forEach(function (n) { n.remove(); }); }, 4000);
+  }
+  function addBase64(name, type, size, b64, preview) {
+    if (S.attach.length >= MAX_FILES) { renderAttach("Tối đa " + MAX_FILES + " tệp mỗi tin"); return; }
+    S.attach.push({ name: name, type: type, size: size, data: b64, preview: preview || null });
+    renderAttach(); updateSend();
+  }
+  function addFiles(list) {
+    Array.prototype.slice.call(list || []).forEach(function (file) {
+      var ext = extOf(file.name || "dan." + (String(file.type).split("/")[1] || "png"));
+      var name = file.name || ("anh-dan." + (ext || "png"));
+      if (ATTACH_OK.indexOf(ext) < 0 && ATTACH_OK.indexOf(extOf(name)) < 0) { renderAttach("Loại tệp chưa hỗ trợ: " + name); return; }
+      if (file.size > MAX_BYTES) { renderAttach(name + " quá lớn (tối đa 5 MB)"); return; }
+      var r = new FileReader();
+      r.onload = function () {
+        var url = String(r.result), b64 = url.slice(url.indexOf(",") + 1);
+        addBase64(name, file.type || "", file.size, b64, /^image\/(png|jpe?g|webp)/.test(file.type) ? url : null);
+      };
+      r.onerror = function () { renderAttach("Không đọc được " + name); };
+      r.readAsDataURL(file);
+    });
+  }
+  $("attach").addEventListener("click", function () { $("file-input").click(); });
+  $("file-input").addEventListener("change", function (e) { addFiles(e.target.files); e.target.value = ""; });
+  $("attach-sel").addEventListener("click", function () { toMain({ type: "capture-selection" }); });
+  $("input").addEventListener("paste", function (e) {
+    var files = e.clipboardData && e.clipboardData.files;
+    if (files && files.length) { e.preventDefault(); addFiles(files); }
+  });
+  var dragDepth = 0;
+  document.addEventListener("dragenter", function (e) { if (e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0) { dragDepth++; document.documentElement.classList.add("dropping"); } });
+  document.addEventListener("dragleave", function () { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.documentElement.classList.remove("dropping"); });
+  document.addEventListener("dragover", function (e) { e.preventDefault(); });
+  document.addEventListener("drop", function (e) { e.preventDefault(); dragDepth = 0; document.documentElement.classList.remove("dropping"); if (e.dataTransfer) addFiles(e.dataTransfer.files); });
   function draftKey() { return "ui:draft:" + (S.meta ? S.meta.sessionId : "x"); }
   function saveDraft(v) { clearTimeout(S.draftTimer); S.draftTimer = setTimeout(function () { toMain({ type: "storage-set", key: draftKey(), value: v === undefined ? $("input").value : v }); }, 400); }
 
@@ -496,6 +564,12 @@
   window.onmessage = function (event) {
     var msg = event.data && event.data.pluginMessage;
     if (!msg) return;
+
+    if (msg.type === "selection-image") {
+      if (msg.error) renderAttach(msg.error);
+      else addBase64(msg.name, "image/png", msg.size, msg.base64, "data:image/png;base64," + msg.base64);
+      return;
+    }
 
     if (msg.type === "session-info") {
       var first = !S.meta, idChanged = S.meta && S.meta.sessionId !== msg.sessionId;

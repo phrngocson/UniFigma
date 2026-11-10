@@ -18,6 +18,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inspectHook, installHook, removeHook, defaultSettingsFile } from "../wake-install.js";
 import { setOptOut } from "../wake-auto.js";
+import { saveAttachments, attachmentNote, purgeOldAttachments, AttachError } from "./attachments.js";
 
 export const CHAT_LIMITS = { maxBytes: 8192, replyMaxBytes: 32768, burst: 5, windowMs: 10_000, historyN: 200 };
 
@@ -51,7 +52,10 @@ export function createChat({ home, sessions, clients, send, persist = true, limi
   }
 
   const attached = (c) => !!(c && c.ws && c.ws.readyState === 1);
-  const view = (m) => ({ id: m.id, cid: m.cid, from: m.from, text: m.text, ts: m.ts, state: m.state, kind: m.kind || "msg", origin: m.origin, reason: m.reason });
+  const view = (m) => ({ id: m.id, cid: m.cid, from: m.from, text: m.text, ts: m.ts, state: m.state, kind: m.kind || "msg", origin: m.origin, reason: m.reason,
+    attachments: m.attachments && m.attachments.length ? m.attachments.map(a => ({ name: a.name, type: a.type, size: a.size })) : undefined });   // paths stay on the hub
+  const deliveryText = (m) => m.text + attachmentNote(m.attachments);
+  if (persist) purgeOldAttachments(home);
   const actView = (a) => ({ id: a.id, kind: "act", ts: a.ts, op: a.op, title: a.title, summary: a.summary, status: a.status, ms: a.ms, page: a.page, client: a.client, detail: a.detail });
   // What the panel receives on connect: conversation and activity interleaved by time.
   const historyView = (sessionId) =>
@@ -114,10 +118,10 @@ export function createChat({ home, sessions, clients, send, persist = true, limi
 
   function toClient(session, client, msg) {
     const page = session.pages.find(p => p.id === session.currentPageId) || null;
-    return send(client.ws, { t: "chat", file: { id: session.id, name: session.fileName }, page, msg: { id: msg.id, text: msg.text, ts: msg.ts } });
+    return send(client.ws, { t: "chat", file: { id: session.id, name: session.fileName }, page, msg: { id: msg.id, text: deliveryText(msg), ts: msg.ts } });
   }
 
-  const wakeLine = (session, m) => "#" + m.id + " [" + session.fileName + "] " + m.text;
+  const wakeLine = (session, m) => "#" + m.id + " [" + session.fileName + "] " + deliveryText(m);
   const WAKE_HEAD = "New message from the Figma panel (typed by the file owner in the plugin). Handle it as a user request and answer with figma_reply. If you already handled a message id below, ignore it.\n";
 
   // A hook waiting for this Claude session wakes it, even when idle. Only used when Channels is not.
@@ -245,11 +249,17 @@ export function createChat({ home, sessions, clients, send, persist = true, limi
         if (!m.cid || typeof m.cid !== "string") { reject(session, m.cid, "bad-request"); break; }
         const dup = store.byCid(session.id, m.cid);
         if (dup) { send(session.ws, { t: "chat.msg", msg: view(dup) }); break; }      // idempotent retry
-        if (!text) { reject(session, m.cid, "empty"); break; }
+        const hasFiles = Array.isArray(m.files) && m.files.length > 0;
+        if (!text && !hasFiles) { reject(session, m.cid, "empty"); break; }
         if (Buffer.byteLength(text) > L.maxBytes) { reject(session, m.cid, "too-long"); break; }
         if (!rateOk(session.id)) { reject(session, m.cid, "rate-limited"); break; }
+        let attachments;
+        if (hasFiles) {
+          try { attachments = saveAttachments(home, session.id, m.files, L.attach); }
+          catch (e) { reject(session, m.cid, e instanceof AttachError ? e.code : "attach-failed"); break; }
+        }
         const target = routeTarget(session);
-        const msg = store.add(session.id, { cid: m.cid, from: "user", text, state: "queued" });
+        const msg = store.add(session.id, { cid: m.cid, from: "user", text: text || "(tệp đính kèm)", state: "queued", ...(attachments ? { attachments } : {}) });
         send(session.ws, { t: "chat.msg", msg: view(msg) });
         if (target) deliver(session, target, msg);
         break;

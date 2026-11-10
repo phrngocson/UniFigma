@@ -26,6 +26,11 @@
     "client-gone": "Phiên Claude đã rời",
     "expired": "Tin chờ quá lâu nên chưa gửi",
     "bad-request": "Yêu cầu không hợp lệ",
+    "too-many-files": "Tối đa 4 tệp mỗi tin",
+    "file-too-big": "Tệp quá lớn (tối đa 5 MB mỗi tệp)",
+    "bad-file-type": "Loại tệp chưa được hỗ trợ",
+    "bad-file": "Tệp không hợp lệ hoặc hỏng",
+    "attach-failed": "Không lưu được tệp đính kèm",
   };
 
   function stateLabel(state) { return Object.prototype.hasOwnProperty.call(STATE_LABELS, state) ? STATE_LABELS[state] : ""; }
@@ -232,7 +237,7 @@
     return list;
   }
 
-  function canSend(text) { return typeof text === "string" && text.trim().length > 0; }
+  function canSend(text, attachCount) { return (typeof text === "string" && text.trim().length > 0) || (attachCount > 0); }
 
   function mergeMessage(list, incoming) {
     // Replace an optimistic local message (same cid) or a known id; otherwise append in time order.
