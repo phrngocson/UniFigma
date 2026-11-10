@@ -98,6 +98,8 @@ console.log("\n# Hub messages");
 const ws = sockets[0];
 const hubOk = (obj) => { try { ws.hub(obj); return true; } catch (e) { errors.push(e); return false; } };
 assert("welcome", hubOk({ t: "welcome", version: "2.6.0", sessions: 1 }));
+assert("welcome from an old hub (protocol 6) turns attachments off with a reason", hubOk({ t: "welcome", version: "3.5.0", protocol: 6 }) && doc.getElementById("attach").disabled === true && doc.getElementById("attach-sel").disabled === true && /bản cũ/.test(doc.getElementById("attachbar").children.map(c => c.textContent || "").join(" ") + (doc.getElementById("attachbar").textContent || "")));
+assert("welcome from a current hub (protocol 7) turns them back on", hubOk({ t: "welcome", version: "3.6.0", protocol: 7 }) && doc.getElementById("attach").disabled === false);
 assert("presence with one idle session", hubOk({ t: "presence", targetId: "c1", clients: [{ id: "c1", label: "mcp-1", name: "Phien A", status: "idle", channel: true, cwd: "D:\\x" }] }));
 assert("history with markdown and a code fence", hubOk({ t: "chat.history", messages: [
   { id: "m1", from: "user", ts: Date.now() - 60000, text: "hi", state: "answered" },

@@ -165,6 +165,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 #input::placeholder { color: var(--text-2); }
 #send { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: transform 0.12s var(--ease), opacity 0.15s; }
 .tool { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+.tool.off, .tool:disabled { opacity: 0.35; cursor: not-allowed; }
 .tool:hover { background: var(--code-bg); color: var(--text); }
 .tool svg { width: 20px; height: 20px; }
 .attachbar { flex: none; display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 12px 0; background: var(--bg); border-top: 0.5px solid var(--line); }
@@ -474,7 +475,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   function wakeHint(summary, wake) {
     if (!summary.target || summary.how !== "tool" || summary.target.status === "busy" || !wake) return null;
     if (wake.partial) return { text: "Phần nhận tin tự động cài dở dang.", action: "open-wake", actionLabel: "Sửa" };
-    if (wake.installed) return { text: "Phiên này mở trước khi bật nhận tin. Mở lại phiên Claude để áp dụng.", action: null };
+    if (wake.installed) return { text: "Claude đang rảnh nhưng chưa nhận được tin tự động (phiên mở trước khi bật). Tin sẽ tới khi Claude làm việc với Figma lần sau; muốn nhận ngay, mở lại phiên Claude.", action: null };
     return { text: "Phiên đang rảnh nên chưa nhận tin ngay.", action: "open-wake", actionLabel: "Bật nhận tin tự động" };
   }
 
@@ -707,7 +708,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   function onHubMessage(m) {
     switch (m.t) {
       case "welcome":
-        S.attempts = 0; S.hubVersion = m.version; setConn("connected");
+        S.attempts = 0; S.hubVersion = m.version; S.hubProtocol = m.protocol; setConn("connected"); updateAttachAvailability();
         addLog("Đã nối hub v" + m.version, "");
         startHeartbeat();
         S.msgs.forEach(function (x) { if (x.state === "pending") transmit(x); });   // resend what was typed offline
@@ -1051,13 +1052,21 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   // ── attachments ───────────────────────────────────────────────────────────
   var ATTACH_OK = ["png", "jpg", "jpeg", "webp", "svg", "pdf", "txt", "md", "json", "html"], MAX_FILES = 4, MAX_BYTES = 5 * 1024 * 1024;
   S.attach = [];
+  var ATTACH_MIN_PROTOCOL = 7, OLD_HUB_MSG = "Hub đang chạy bản cũ nên chưa nhận tệp. Mở lại phiên Claude để cập nhật hub.";
+  function attachOk() { return !S.hubProtocol || S.hubProtocol >= ATTACH_MIN_PROTOCOL; }       // unknown yet: allow, the hub answers with a reason
+  function updateAttachAvailability() {
+    var ok = attachOk();
+    ["attach", "attach-sel"].forEach(function (id) { var b = $(id); b.disabled = !ok; if (ok) b.classList.remove("off"); else b.classList.add("off"); if (!ok) b.title = OLD_HUB_MSG; });
+    if (!ok) renderAttach(OLD_HUB_MSG);
+  }
+  function shortName(n) { n = String(n); return n.length <= 26 ? n : n.slice(0, 12) + "…" + n.slice(-11); }   // keeps the extension visible
   function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
   function extOf(name) { var p = String(name).split("."); return p.length > 1 ? p.pop().toLowerCase() : ""; }
   function fileChip(a, removable) {
     var c = el("div", "chip");
     if (a.preview) { var im = document.createElement("img"); im.src = a.preview; im.alt = ""; c.appendChild(im); }
     else c.appendChild(el("span", "ico", extOf(a.name).toUpperCase().slice(0, 4)));
-    c.appendChild(el("span", "nm", a.name)); c.appendChild(el("span", "sz", fmtSize(a.size)));
+    var nm = el("span", "nm", shortName(a.name)); nm.title = a.name; c.appendChild(nm); c.appendChild(el("span", "sz", fmtSize(a.size)));
     if (removable) {
       var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Bỏ " + a.name);
       x.addEventListener("click", function () { S.attach = S.attach.filter(function (f) { return f !== a; }); renderAttach(); updateSend(); });
@@ -1078,6 +1087,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
     renderAttach(); updateSend();
   }
   function addFiles(list) {
+    if (!attachOk()) { renderAttach(OLD_HUB_MSG); return; }
     Array.prototype.slice.call(list || []).forEach(function (file) {
       var ext = extOf(file.name || "dan." + (String(file.type).split("/")[1] || "png"));
       var name = file.name || ("anh-dan." + (ext || "png"));
@@ -1094,7 +1104,7 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
   }
   $("attach").addEventListener("click", function () { $("file-input").click(); });
   $("file-input").addEventListener("change", function (e) { addFiles(e.target.files); e.target.value = ""; });
-  $("attach-sel").addEventListener("click", function () { toMain({ type: "capture-selection" }); });
+  $("attach-sel").addEventListener("click", function () { if (!attachOk()) { renderAttach(OLD_HUB_MSG); return; } toMain({ type: "capture-selection" }); });
   $("input").addEventListener("paste", function (e) {
     var files = e.clipboardData && e.clipboardData.files;
     if (files && files.length) { e.preventDefault(); addFiles(files); }

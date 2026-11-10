@@ -110,7 +110,7 @@
   function onHubMessage(m) {
     switch (m.t) {
       case "welcome":
-        S.attempts = 0; S.hubVersion = m.version; setConn("connected");
+        S.attempts = 0; S.hubVersion = m.version; S.hubProtocol = m.protocol; setConn("connected"); updateAttachAvailability();
         addLog("Đã nối hub v" + m.version, "");
         startHeartbeat();
         S.msgs.forEach(function (x) { if (x.state === "pending") transmit(x); });   // resend what was typed offline
@@ -454,13 +454,21 @@
   // ── attachments ───────────────────────────────────────────────────────────
   var ATTACH_OK = ["png", "jpg", "jpeg", "webp", "svg", "pdf", "txt", "md", "json", "html"], MAX_FILES = 4, MAX_BYTES = 5 * 1024 * 1024;
   S.attach = [];
+  var ATTACH_MIN_PROTOCOL = 7, OLD_HUB_MSG = "Hub đang chạy bản cũ nên chưa nhận tệp. Mở lại phiên Claude để cập nhật hub.";
+  function attachOk() { return !S.hubProtocol || S.hubProtocol >= ATTACH_MIN_PROTOCOL; }       // unknown yet: allow, the hub answers with a reason
+  function updateAttachAvailability() {
+    var ok = attachOk();
+    ["attach", "attach-sel"].forEach(function (id) { var b = $(id); b.disabled = !ok; if (ok) b.classList.remove("off"); else b.classList.add("off"); if (!ok) b.title = OLD_HUB_MSG; });
+    if (!ok) renderAttach(OLD_HUB_MSG);
+  }
+  function shortName(n) { n = String(n); return n.length <= 26 ? n : n.slice(0, 12) + "…" + n.slice(-11); }   // keeps the extension visible
   function fmtSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
   function extOf(name) { var p = String(name).split("."); return p.length > 1 ? p.pop().toLowerCase() : ""; }
   function fileChip(a, removable) {
     var c = el("div", "chip");
     if (a.preview) { var im = document.createElement("img"); im.src = a.preview; im.alt = ""; c.appendChild(im); }
     else c.appendChild(el("span", "ico", extOf(a.name).toUpperCase().slice(0, 4)));
-    c.appendChild(el("span", "nm", a.name)); c.appendChild(el("span", "sz", fmtSize(a.size)));
+    var nm = el("span", "nm", shortName(a.name)); nm.title = a.name; c.appendChild(nm); c.appendChild(el("span", "sz", fmtSize(a.size)));
     if (removable) {
       var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Bỏ " + a.name);
       x.addEventListener("click", function () { S.attach = S.attach.filter(function (f) { return f !== a; }); renderAttach(); updateSend(); });
@@ -481,6 +489,7 @@
     renderAttach(); updateSend();
   }
   function addFiles(list) {
+    if (!attachOk()) { renderAttach(OLD_HUB_MSG); return; }
     Array.prototype.slice.call(list || []).forEach(function (file) {
       var ext = extOf(file.name || "dan." + (String(file.type).split("/")[1] || "png"));
       var name = file.name || ("anh-dan." + (ext || "png"));
@@ -497,7 +506,7 @@
   }
   $("attach").addEventListener("click", function () { $("file-input").click(); });
   $("file-input").addEventListener("change", function (e) { addFiles(e.target.files); e.target.value = ""; });
-  $("attach-sel").addEventListener("click", function () { toMain({ type: "capture-selection" }); });
+  $("attach-sel").addEventListener("click", function () { if (!attachOk()) { renderAttach(OLD_HUB_MSG); return; } toMain({ type: "capture-selection" }); });
   $("input").addEventListener("paste", function (e) {
     var files = e.clipboardData && e.clipboardData.files;
     if (files && files.length) { e.preventDefault(); addFiles(files); }

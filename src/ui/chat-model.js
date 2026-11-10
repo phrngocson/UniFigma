@@ -141,7 +141,7 @@
   function wakeHint(summary, wake) {
     if (!summary.target || summary.how !== "tool" || summary.target.status === "busy" || !wake) return null;
     if (wake.partial) return { text: "Phần nhận tin tự động cài dở dang.", action: "open-wake", actionLabel: "Sửa" };
-    if (wake.installed) return { text: "Phiên này mở trước khi bật nhận tin. Mở lại phiên Claude để áp dụng.", action: null };
+    if (wake.installed) return { text: "Claude đang rảnh nhưng chưa nhận được tin tự động (phiên mở trước khi bật). Tin sẽ tới khi Claude làm việc với Figma lần sau; muốn nhận ngay, mở lại phiên Claude.", action: null };
     return { text: "Phiên đang rảnh nên chưa nhận tin ngay.", action: "open-wake", actionLabel: "Bật nhận tin tự động" };
   }
 
