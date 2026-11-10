@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniFigma</title>
+<style>
+/*{{CSS}}*/
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <button class="who" id="who" aria-haspopup="dialog" aria-label="Chọn phiên Claude">
+      <span class="file" id="file">Đang chờ Figma…</span>
+      <span class="sub"><span class="dot" id="partner-dot"></span><span class="t" id="partner-text">Chưa có phiên Claude</span></span>
+    </button>
+    <button class="iconbtn" id="minimize" aria-label="Thu nhỏ cửa sổ" title="Thu nhỏ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path id="mini-glyph" d="M6 17h12"/></svg>
+    </button>
+    <button class="iconbtn" id="info" aria-label="Chi tiết kết nối" aria-haspopup="dialog">
+      <span class="conn" id="conn" aria-hidden="true"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>
+    </button>
+  </header>
+  <div class="banner warn" id="banner" hidden role="status"></div>
+
+  <main id="thread" aria-live="polite" aria-label="Cuộc trò chuyện với Claude"></main>
+
+  <div class="hintbar" id="hintbar" hidden>
+    <span id="hint-text"></span>
+    <button id="hint-btn" type="button"></button>
+  </div>
+
+  <footer class="composer">
+    <textarea id="input" rows="1" placeholder="Nhắn cho Claude" aria-label="Tin nhắn"></textarea>
+    <button id="send" aria-label="Gửi" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+    </button>
+  </footer>
+
+  <div class="scrim" id="scrim"></div>
+
+  <section class="sheet" id="sheet-pick" role="dialog" aria-modal="true" aria-label="Phiên Claude" aria-hidden="true">
+    <div class="grabber"></div>
+    <h3>Phiên Claude</h3>
+    <div class="body" id="pick-body"></div>
+  </section>
+
+  <section class="sheet" id="sheet-info" role="dialog" aria-modal="true" aria-label="Chi tiết kết nối" aria-hidden="true">
+    <div class="grabber"></div>
+    <h3>Kết nối</h3>
+    <div class="body">
+      <div class="grid">
+        <div class="stat"><b id="n-write">0</b><span>Ghi</span></div>
+        <div class="stat"><b id="n-read">0</b><span>Đọc</span></div>
+        <div class="stat"><b id="n-err">0</b><span>Lỗi</span></div>
+      </div>
+      <div class="kv"><span>Trạng thái</span><span id="kv-state">-</span></div>
+      <div class="kv"><span>Hub</span><span id="kv-hub">-</span></div>
+      <div class="kv"><span>Độ trễ</span><span id="kv-rtt">-</span></div>
+      <div class="kv"><span>File</span><span id="kv-file">-</span></div>
+      <div class="wake" id="wake-box">
+        <div class="kv"><span>Nhận tin khi Claude rảnh</span><span id="wake-status">-</span></div>
+        <p class="hint" id="wake-note"></p>
+        <div class="btns"><button class="btn" id="wake-btn" type="button">Bật</button></div>
+      </div>
+      <div class="btns" style="margin-top:12px">
+        <button class="btn primary" id="reconnect">Nối lại</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="grip" id="grip" aria-hidden="true"></div>
+</div>
+<script>
+/*{{JS}}*/
+</script>
+</body>
+</html>

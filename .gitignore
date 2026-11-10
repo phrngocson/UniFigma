@@ -1,0 +1,10 @@
+node_modules/
+.env
+*.log
+.DS_Store
+.claude/*
+.mcpregistry_*
+DEVELOPER.md
+feedback.md
+plugin.zip
+.claude/

@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniFigma</title>
+<style>
+/* Panel chat. iOS Messages feel, flat content layer, glass only on the top bar.
+   Colors follow Figma's theme variables when present (themeColors: true), with fallbacks. */
+:root {
+  --bg: var(--figma-color-bg, #ffffff);
+  --bg-2: var(--figma-color-bg-secondary, #f2f2f7);
+  --text: var(--figma-color-text, #1c1c1e);
+  --text-2: var(--figma-color-text-secondary, #6c6c70);
+  --line: var(--figma-color-border, rgba(60, 60, 67, 0.16));
+  --accent: #0071e3;            /* white on this = 4.9:1 */
+  --on-accent: #ffffff;
+  --bubble-in: #e9e9eb;
+  --bubble-out: var(--accent);
+  --code-bg: rgba(0, 0, 0, 0.07);
+  --ok: #30d158;
+  --warn: #ff9f0a;
+  --bad: #d70015;
+  --bar-bg: rgba(255, 255, 255, 0.74);
+  --scrim: rgba(0, 0, 0, 0.28);
+  --shadow: 0 -8px 32px rgba(0, 0, 0, 0.16);
+  --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+html.figma-dark {
+  --bg: var(--figma-color-bg, #2c2c2c);
+  --bg-2: var(--figma-color-bg-secondary, #383838);
+  --text: var(--figma-color-text, #f5f5f7);
+  --text-2: var(--figma-color-text-secondary, #a1a1a6);
+  --line: var(--figma-color-border, rgba(255, 255, 255, 0.14));
+  --accent: #0a6fe0;
+  --bubble-in: #3d3d40;
+  --code-bg: rgba(255, 255, 255, 0.12);
+  --bad: #ff6961;
+  --bar-bg: rgba(44, 44, 44, 0.72);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shadow: 0 -8px 32px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 400 15px/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+#app { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── top bar: the only glass ── */
+.bar {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 5; height: 56px;
+  display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px;
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--line);
+}
+.who { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 4px 8px; min-height: 44px; border-radius: 10px; text-align: left; }
+.who:hover { background: var(--code-bg); }
+.file { font-weight: 600; font-size: 15px; line-height: 1.2; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.2; color: var(--text-2); max-width: 100%; }
+.sub span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); opacity: 0.55; }
+.dot.idle { background: var(--ok); opacity: 1; }
+.dot.busy { background: var(--warn); opacity: 1; animation: pulse 1.2s ease-in-out infinite; }
+.dot.many { background: var(--accent); opacity: 1; }
+.conn { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--bg); }
+.conn.warn { background: var(--warn); animation: pulse 1.2s ease-in-out infinite; }
+.conn.bad { background: var(--bad); }
+.iconbtn { position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+.iconbtn:hover { background: var(--code-bg); color: var(--text); }
+.iconbtn svg { width: 22px; height: 22px; }
+/* minimised: only the top bar stays (the window is 56px tall) */
+#app.mini > :not(.bar) { display: none !important; }
+#app.mini .bar { border-bottom: 0; }
+
+.banner { position: absolute; top: 56px; left: 0; right: 0; z-index: 4; padding: 6px 12px; font-size: 12px; text-align: center; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.banner.warn { background: rgba(255, 159, 10, 0.18); }
+.banner.bad { background: rgba(215, 0, 21, 0.14); }
+.banner button { color: var(--accent); font-weight: 600; min-height: 28px; padding: 0 6px; }
+
+/* ── thread ── */
+#thread { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 68px 12px 10px; overscroll-behavior: contain; }   /* bubble tails poke out of the row: no horizontal scrollbar */
+#thread::-webkit-scrollbar { width: 8px; }
+#thread::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+.time { text-align: center; font-size: 11px; color: var(--text-2); margin: 12px 0 6px; font-weight: 500; }
+.row { display: flex; margin-top: 2px; }
+.row.out { justify-content: flex-end; }
+.row.gs { margin-top: 8px; }
+.bubble {
+  position: relative; max-width: 80%; padding: 7px 12px; border-radius: 18px;
+  overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+}
+.row.enter .bubble { animation: pop 0.22s var(--ease); }
+.stack { display: flex; flex-direction: column; max-width: 80%; }
+.out .stack { align-items: flex-end; }
+.stack .bubble { max-width: 100%; }
+.cap { font-size: 11px; color: var(--text-2); margin: 0 8px 2px; }
+.out .bubble { background: var(--bubble-out); color: var(--on-accent); }
+.in .bubble { background: var(--bubble-in); color: var(--text); }
+.out:not(.gs) .bubble { border-top-right-radius: 6px; }
+.out:not(.ge) .bubble { border-bottom-right-radius: 6px; }
+.in:not(.gs) .bubble { border-top-left-radius: 6px; }
+.in:not(.ge) .bubble { border-bottom-left-radius: 6px; }
+/* tails on the last bubble of a group */
+.ge .bubble::before, .ge .bubble::after { content: ""; position: absolute; bottom: 0; height: 18px; }
+.out.ge .bubble::before { right: -6px; width: 20px; background: var(--bubble-out); border-bottom-left-radius: 16px 14px; }
+.out.ge .bubble::after { right: -10px; width: 10px; background: var(--bg); border-bottom-left-radius: 10px; }
+.in.ge .bubble::before { left: -6px; width: 20px; background: var(--bubble-in); border-bottom-right-radius: 16px 14px; }
+.in.ge .bubble::after { left: -10px; width: 10px; background: var(--bg); border-bottom-right-radius: 10px; }
+.bubble.failed { background: transparent !important; color: var(--text) !important; box-shadow: inset 0 0 0 1.5px var(--bad); }
+.bubble.failed::before, .bubble.failed::after { display: none; }
+
+.bubble p { margin: 0 0 6px; white-space: pre-wrap; }
+.bubble > :last-child { margin-bottom: 0; }
+.bubble ul, .bubble ol { margin: 0 0 6px; padding-left: 20px; }
+.bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.bubble code { font: 13px var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+.out .bubble code { background: rgba(255, 255, 255, 0.22); }
+.codeblock { position: relative; margin: 6px -4px 6px; border-radius: 10px; background: var(--code-bg); }
+.codeblock pre { margin: 0; padding: 8px 40px 8px 10px; overflow-x: auto; font: 12.5px/1.45 var(--mono); white-space: pre; }
+.codeblock pre code { background: none; padding: 0; font: inherit; }
+.codeblock pre::-webkit-scrollbar { height: 6px; }
+.codeblock pre::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+.copy { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--text-2); }
+.copy:hover { background: var(--code-bg); }
+.copy svg { width: 16px; height: 16px; }
+
+.status { font-size: 11px; color: var(--text-2); text-align: right; margin: 3px 4px 0; min-height: 14px; }
+.status.failed { color: var(--bad); font-weight: 600; cursor: pointer; }
+.typing .bubble { padding: 12px 14px; display: flex; gap: 4px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); opacity: 0.5; animation: bounce 1.2s ease-in-out infinite; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+
+.empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 0 28px 40px; color: var(--text-2); }
+.empty h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); }
+.empty p { margin: 0; font-size: 13px; max-width: 280px; }
+.empty .cta { margin-top: 10px; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+.hintbar { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 12px; font-size: 12px; color: var(--text-2); background: var(--bg-2); border-top: 0.5px solid var(--line); }
+.hintbar button { color: var(--accent); font-weight: 600; min-height: 28px; padding: 0 4px; white-space: nowrap; }
+.wake { margin-top: 12px; }
+.wake .hint { margin: 6px 4px 8px; }
+.wake .btn.danger { color: var(--bad); }
+
+/* ── composer ── */
+.composer { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px 12px; border-top: 0.5px solid var(--line); background: var(--bg); }
+#input {
+  flex: 1; resize: none; min-height: 36px; max-height: 112px; padding: 7px 14px; line-height: 1.35;
+  border-radius: 18px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); font: inherit; overflow-y: auto;
+}
+#input::placeholder { color: var(--text-2); }
+#send { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); transition: transform 0.12s var(--ease), opacity 0.15s; }
+#send:active { transform: scale(0.9); }
+#send:disabled { opacity: 0.35; cursor: default; }
+#send svg { width: 18px; height: 18px; }
+
+/* ── sheets ── */
+.scrim { position: absolute; inset: 0; z-index: 8; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
+.scrim.show { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 80%; display: flex; flex-direction: column;
+  background: var(--bg); border-radius: 16px 16px 0 0; box-shadow: var(--shadow);
+  transform: translateY(104%); visibility: hidden;
+  transition: transform 0.32s var(--ease), visibility 0s linear 0.32s;   /* hidden = no shadow bleeding up, no focus */
+}
+.sheet.show { transform: none; visibility: visible; transition: transform 0.32s var(--ease), visibility 0s; }
+.grabber { flex: none; width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 4px; }
+.sheet h3 { flex: none; margin: 0; padding: 4px 16px 10px; font-size: 17px; font-weight: 600; }
+.sheet .body { overflow-y: auto; padding: 0 12px 16px; }
+.item { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; text-align: left; }
+.item:hover { background: var(--code-bg); }
+.item .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.item .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .meta { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .tick { flex: none; width: 20px; height: 20px; color: var(--accent); }
+.hint { margin: 8px 10px 0; font-size: 12px; color: var(--text-2); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
+.stat { background: var(--bg-2); border-radius: 12px; padding: 10px; text-align: center; }
+.stat b { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; }
+.stat span { font-size: 11px; color: var(--text-2); }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 8px 4px; border-bottom: 0.5px solid var(--line); font-size: 13px; }
+.kv span:first-child { color: var(--text-2); }
+/* ── operations sent to Figma: quiet rows, like tool use in the Claude app ── */
+.act { margin: 6px 0 2px; max-width: 100%; }
+.act-head { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 6px 4px 2px; border-radius: 8px; max-width: 100%; text-align: left; color: var(--text-2); font-size: 13px; line-height: 1.3; }
+.act-head:hover { background: var(--code-bg); color: var(--text); }
+.act-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act.open > .act-head .act-text { white-space: normal; }
+.chev { flex: none; width: 14px; height: 14px; display: grid; place-items: center; transition: transform 0.18s var(--ease); opacity: 0.8; }
+.chev svg { width: 14px; height: 14px; }
+.act.open > .act-head .chev { transform: rotate(90deg); }
+.mark { flex: none; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; }
+.mark.ok { color: var(--ok); }
+.mark.ok svg { width: 14px; height: 14px; }
+.mark.error { background: var(--bad); }
+.mark.error::after { content: "!"; color: #fff; font: 700 11px/1 var(--font); }
+.mark.lost { background: var(--text-2); opacity: 0.6; }
+.mark.running { border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.act.st-error:not(.group) > .act-head { color: var(--bad); }   /* a chain with one failure stays calm; the failed row itself is red */
+.act-list { margin: 0 0 4px 10px; padding-left: 10px; border-left: 1.5px solid var(--line); }
+.act-list .act { margin: 2px 0; }
+.act-detail { margin: 2px 0 8px 26px; display: flex; flex-direction: column; gap: 8px; }
+.detail-title { font-size: 11px; font-weight: 600; color: var(--text-2); margin-bottom: 3px; letter-spacing: 0.02em; }
+.act-detail .codeblock { margin: 0; }
+.act-detail .codeblock pre { max-height: 220px; overflow: auto; }
+.detail-meta { font-size: 11px; color: var(--text-2); }
+.btns { display: flex; gap: 8px; }
+.btn { flex: 1; min-height: 44px; border-radius: 12px; background: var(--bg-2); font-weight: 600; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+
+.grip { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; z-index: 10; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 0 55%, var(--text-2) 55% 60%, transparent 60% 72%, var(--text-2) 72% 77%, transparent 77%); opacity: 0.45; }
+
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes bounce { 0%, 60%, 100% { transform: none; opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .row.enter .bubble { animation: fade 0.15s linear; }
+  .dot.busy, .conn.warn, .typing i, .mark.running { animation: none; }
+  .chev { transition: none; }
+  .sheet, .scrim, #send { transition: opacity 0.15s linear, visibility 0s linear 0.15s; }
+  .sheet { transform: none; opacity: 0; pointer-events: none; }
+  .sheet.show { opacity: 1; pointer-events: auto; transition: opacity 0.15s linear, visibility 0s; }
+}
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <button class="who" id="who" aria-haspopup="dialog" aria-label="Chọn phiên Claude">
+      <span class="file" id="file">Đang chờ Figma…</span>
+      <span class="sub"><span class="dot" id="partner-dot"></span><span class="t" id="partner-text">Chưa có phiên Claude</span></span>
+    </button>
+    <button class="iconbtn" id="minimize" aria-label="Thu nhỏ cửa sổ" title="Thu nhỏ">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path id="mini-glyph" d="M6 17h12"/></svg>
+    </button>
+    <button class="iconbtn" id="info" aria-label="Chi tiết kết nối" aria-haspopup="dialog">
+      <span class="conn" id="conn" aria-hidden="true"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.6" fill="currentColor"/></svg>
+    </button>
+  </header>
+  <div class="banner warn" id="banner" hidden role="status"></div>
+
+  <main id="thread" aria-live="polite" aria-label="Cuộc trò chuyện với Claude"></main>
+
+  <div class="hintbar" id="hintbar" hidden>
+    <span id="hint-text"></span>
+    <button id="hint-btn" type="button"></button>
+  </div>
+
+  <footer class="composer">
+    <textarea id="input" rows="1" placeholder="Nhắn cho Claude" aria-label="Tin nhắn"></textarea>
+    <button id="send" aria-label="Gửi" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+    </button>
+  </footer>
+
+  <div class="scrim" id="scrim"></div>
+
+  <section class="sheet" id="sheet-pick" role="dialog" aria-modal="true" aria-label="Phiên Claude" aria-hidden="true">
+    <div class="grabber"></div>
+    <h3>Phiên Claude</h3>
+    <div class="body" id="pick-body"></div>
+  </section>
+
+  <section class="sheet" id="sheet-info" role="dialog" aria-modal="true" aria-label="Chi tiết kết nối" aria-hidden="true">
+    <div class="grabber"></div>
+    <h3>Kết nối</h3>
+    <div class="body">
+      <div class="grid">
+        <div class="stat"><b id="n-write">0</b><span>Ghi</span></div>
+        <div class="stat"><b id="n-read">0</b><span>Đọc</span></div>
+        <div class="stat"><b id="n-err">0</b><span>Lỗi</span></div>
+      </div>
+      <div class="kv"><span>Trạng thái</span><span id="kv-state">-</span></div>
+      <div class="kv"><span>Hub</span><span id="kv-hub">-</span></div>
+      <div class="kv"><span>Độ trễ</span><span id="kv-rtt">-</span></div>
+      <div class="kv"><span>File</span><span id="kv-file">-</span></div>
+      <div class="wake" id="wake-box">
+        <div class="kv"><span>Nhận tin khi Claude rảnh</span><span id="wake-status">-</span></div>
+        <p class="hint" id="wake-note"></p>
+        <div class="btns"><button class="btn" id="wake-btn" type="button">Bật</button></div>
+      </div>
+      <div class="btns" style="margin-top:12px">
+        <button class="btn primary" id="reconnect">Nối lại</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="grip" id="grip" aria-hidden="true"></div>
+</div>
+<script>
+// Pure logic for the panel chat. Plain script (no modules): it is inlined into ui.html
+// and also imported by Node tests; both read the same global, ChatModel.
+(function (root) {
+  "use strict";
+
+  var GAP_MS = 15 * 60 * 1000;     // a time stamp appears after this much silence
+  var GROUP_MS = 2 * 60 * 1000;    // consecutive messages from one side group within this window
+
+  var STATE_LABELS = {
+    pending: "Đang gửi…",
+    queued: "Chờ phiên Claude",
+    sent: "Đã gửi",
+    delivered: "Đã chuyển cho Claude",
+    inbox: "Chờ phiên Claude nhận tin",
+    working: "Claude đang xử lý",
+    read: "Claude đã đọc",
+    answered: "",
+    failed: "Gửi lỗi. Chạm để gửi lại",
+  };
+
+  var REJECT_LABELS = {
+    "too-long": "Tin quá dài (tối đa 8 KB)",
+    "rate-limited": "Gửi quá nhanh, thử lại sau vài giây",
+    "empty": "Tin trống",
+    "no-secret": "Plugin chưa đăng ký với hub",
+    "client-gone": "Phiên Claude đã rời",
+    "expired": "Tin chờ quá lâu nên chưa gửi",
+    "bad-request": "Yêu cầu không hợp lệ",
+  };
+
+  function stateLabel(state) { return Object.prototype.hasOwnProperty.call(STATE_LABELS, state) ? STATE_LABELS[state] : ""; }
+  function rejectLabel(reason) { return REJECT_LABELS[reason] || "Gửi lỗi"; }
+
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+
+  function formatTime(ts, nowTs) {
+    var d = new Date(ts), n = new Date(nowTs === undefined ? Date.now() : nowTs);
+    var hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    var startOf = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+    var dayDiff = Math.round((startOf(n) - startOf(d)) / 86400000);
+    if (dayDiff === 0) return hm;
+    if (dayDiff === 1) return "Hôm qua " + hm;
+    return d.getDate() + "/" + (d.getMonth() + 1) + " " + hm;
+  }
+
+  // Messages -> flat list of "time" and "bubble" items, with grouping flags for the corner radii.
+  function groupMessages(msgs) {
+    var items = [], prev = null, prevBubble = null;
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i], timeAdded = false;
+      if (!prev || m.ts - prev.ts > GAP_MS) { items.push({ kind: "time", ts: m.ts }); timeAdded = true; }
+      var same = !!prev && !timeAdded && prev.from === m.from && m.ts - prev.ts <= GROUP_MS;
+      var item = { kind: "bubble", msg: m, groupStart: !same, groupEnd: true };
+      if (same && prevBubble) prevBubble.groupEnd = false;
+      items.push(item);
+      prev = m; prevBubble = item;
+    }
+    return items;
+  }
+
+  function lastUserMessage(msgs) {
+    for (var i = msgs.length - 1; i >= 0; i--) if (msgs[i].from === "user") return msgs[i];
+    return null;
+  }
+
+  // ── inline + block markdown (minimal, safe: the UI builds DOM nodes, never HTML) ──
+  var INLINE_RE = /(\*\*[^*\n]+\*\*)|(`[^`\n]+`)|(https?:\/\/[^\s<>"')\]]+)/g;
+
+  function parseInline(text) {
+    var out = [], last = 0, m;
+    INLINE_RE.lastIndex = 0;
+    while ((m = INLINE_RE.exec(text)) !== null) {
+      if (m.index > last) out.push({ t: "text", v: text.slice(last, m.index) });
+      if (m[1]) out.push({ t: "bold", v: m[1].slice(2, -2) });
+      else if (m[2]) out.push({ t: "code", v: m[2].slice(1, -1) });
+      else out.push({ t: "link", v: m[3], href: m[3] });
+      last = INLINE_RE.lastIndex;
+    }
+    if (last < text.length) out.push({ t: "text", v: text.slice(last) });
+    return out;
+  }
+
+  function parseMarkdown(text) {
+    var lines = String(text).replace(/\r\n/g, "\n").split("\n");
+    var blocks = [], para = [], list = null, i = 0;
+    function flushPara() { if (para.length) { blocks.push({ type: "p", inline: parseInline(para.join("\n")) }); para = []; } }
+    function flushList() { if (list) { blocks.push(list); list = null; } }
+    while (i < lines.length) {
+      var line = lines[i];
+      var fence = /^```\s*([\w-]*)\s*$/.exec(line);
+      if (fence) {
+        flushPara(); flushList();
+        var code = [];
+        i++;
+        while (i < lines.length && !/^```\s*$/.test(lines[i])) { code.push(lines[i]); i++; }
+        blocks.push({ type: "code", lang: fence[1] || "", text: code.join("\n") });
+        i++;
+        continue;
+      }
+      var ul = /^\s*[-*]\s+(.*)$/.exec(line), ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      if (ul || ol) {
+        flushPara();
+        var kind = ul ? "ul" : "ol";
+        if (!list || list.type !== kind) { flushList(); list = { type: kind, items: [] }; }
+        list.items.push(parseInline((ul || ol)[1]));
+        i++;
+        continue;
+      }
+      if (/^\s*$/.test(line)) { flushPara(); flushList(); i++; continue; }
+      var head = /^#{1,6}\s+(.*)$/.exec(line);
+      if (head) { flushPara(); flushList(); blocks.push({ type: "p", inline: [{ t: "bold", v: head[1] }] }); i++; continue; }
+      flushList();
+      para.push(line);
+      i++;
+    }
+    flushPara(); flushList();
+    return blocks;
+  }
+
+  // ── presence -> what the header shows ──
+  function presenceSummary(presence) {
+    var clients = (presence && presence.clients) || [];
+    if (!clients.length) return { tone: "none", title: "Chưa có phiên Claude", sub: "Tin sẽ chờ đến khi có phiên", target: null, count: 0 };
+    var target = null;
+    for (var i = 0; i < clients.length; i++) if (clients[i].id === presence.targetId) target = clients[i];
+    if (!target) return { tone: "many", title: "Chọn phiên Claude", sub: clients.length + " phiên đang mở", target: null, count: clients.length };
+    var name = target.name || target.label || "Claude";
+    var sub = target.status === "busy" ? "đang xử lý" : target.status === "idle" ? "rảnh" : "đã nối";
+    // How a panel message reaches this session: pushed (Channels), by a waiting hook (wake), or only
+    // when Claude next touches Figma (tool).
+    var how = target.channel ? "channel" : target.wake ? "wake" : "tool";
+    return { tone: target.status === "busy" ? "busy" : "idle", title: name, sub: sub, target: target, count: clients.length, how: how };
+  }
+
+  // A one-line hint above the composer, only when a message would sit and wait.
+  function wakeHint(summary, wake) {
+    if (!summary.target || summary.how !== "tool" || summary.target.status === "busy" || !wake) return null;
+    if (wake.partial) return { text: "Phần nhận tin tự động cài dở dang.", action: "open-wake", actionLabel: "Sửa" };
+    if (wake.installed) return { text: "Phiên này mở trước khi bật nhận tin. Mở lại phiên Claude để áp dụng.", action: null };
+    return { text: "Phiên đang rảnh nên chưa nhận tin ngay.", action: "open-wake", actionLabel: "Bật nhận tin tự động" };
+  }
+
+  function wakeStatusText(wake) {
+    if (!wake) return "-";
+    if (wake.error) return "Lỗi";
+    if (wake.partial) return "Cài dở dang";
+    if (!wake.installed) return "Chưa bật";
+    return wake.verified ? "Đã bật, đã xác nhận" : "Đã bật, chưa xác nhận";
+  }
+
+  // Typing dots: partner is busy and there is something it has not answered yet.
+  function shouldShowTyping(presence, msgs) {
+    var s = presenceSummary(presence);
+    if (!s.target || s.target.status !== "busy") return false;
+    for (var i = msgs.length - 1; i >= 0; i--) {
+      var m = msgs[i];
+      if (m.from === "claude") return false;
+      if (m.from === "user" && m.state && m.state !== "failed" && m.state !== "answered" && m.state !== "queued") return true;
+    }
+    return false;
+  }
+
+  function connectionBanner(conn) {
+    if (conn.state === "connected") return null;
+    if (conn.state === "rejected") return { tone: "bad", text: "Hub từ chối: định danh file không khớp.", action: "regen", actionLabel: "Đặt lại định danh" };
+    if (conn.attempts > 10) return { tone: "bad", text: "Hub chưa chạy. Mở một phiên Claude có UniFigma." };
+    return { tone: "warn", text: "Đang nối lại…" };
+  }
+
+  // ── activity: operations Claude sent to this file ──
+  var CHAIN_GAP_MS = 45 * 1000;     // a quiet spell this long starts a new chain of operations
+
+  function fmtMs(ms) {
+    if (typeof ms !== "number") return "";
+    if (ms < 1000) return ms + " ms";
+    return (Math.round(ms / 100) / 10).toString().replace(".", ",") + " giây";
+  }
+
+  function actText(a) { return a.title + (a.summary ? " " + a.summary : ""); }
+
+  // One operation, as a person reads it (no ids, no codes).
+  function actLabel(a) {
+    if (a.status === "running") return "Đang gửi lệnh tới Figma · " + actText(a);
+    if (a.status === "error") return "Lệnh lỗi · " + actText(a);
+    if (a.status === "lost") return "Mất kết nối khi đang gửi · " + actText(a);
+    return "Đã gửi lệnh tới Figma · " + actText(a);
+  }
+
+  // A chain of operations (collapsed): "Đã dùng UniFigma · 7 lệnh · 2,4 giây".
+  function actGroupLabel(g) {
+    var n = g.acts.length;
+    if (n === 1) return actLabel(g.acts[0]);
+    var ms = g.acts.reduce(function (s, a) { return s + (a.ms || 0); }, 0);
+    var tail = (g.errors ? " · " + g.errors + " lỗi" : "") + (!g.running && ms >= 1000 ? " · " + fmtMs(ms) : "");
+    if (g.running) return "Đang gửi lệnh tới Figma · " + n + " lệnh" + tail;
+    return "Đã dùng UniFigma · " + n + " lệnh" + tail;
+  }
+
+  // Conversation and activity interleaved by time -> what the thread draws.
+  // Bubbles group only with adjacent bubbles; consecutive operations fold into one chain.
+  function buildTimeline(items) {
+    var out = [], prevTs = null, lastBubble = null, chain = null, lastBubbleMsg = null;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (prevTs === null || it.ts - prevTs > GAP_MS) { out.push({ kind: "time", ts: it.ts }); lastBubble = null; chain = null; lastBubbleMsg = null; }
+      if (it.kind === "act") {
+        if (!chain || it.ts - chain.lastTs > CHAIN_GAP_MS) {
+          chain = { kind: "acts", key: "g:" + it.id, acts: [], running: false, errors: 0, lastTs: it.ts };
+          out.push(chain);
+        }
+        chain.acts.push(it); chain.lastTs = it.ts;
+        lastBubble = null; lastBubbleMsg = null;
+      } else {
+        var same = !!lastBubbleMsg && lastBubbleMsg.from === it.from && it.ts - lastBubbleMsg.ts <= GROUP_MS;
+        var b = { kind: "bubble", msg: it, groupStart: !same, groupEnd: true };
+        if (same && lastBubble) lastBubble.groupEnd = false;
+        out.push(b);
+        lastBubble = b; lastBubbleMsg = it; chain = null;
+      }
+      prevTs = it.ts;
+    }
+    out.forEach(function (e) {
+      if (e.kind !== "acts") return;
+      e.running = e.acts.some(function (a) { return a.status === "running"; });
+      e.errors = e.acts.filter(function (a) { return a.status === "error" || a.status === "lost"; }).length;
+    });
+    return out;
+  }
+
+  function applyPatch(list, id, fields) {
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { list[i] = Object.assign({}, list[i], fields); break; }
+    return list;
+  }
+
+  function canSend(text) { return typeof text === "string" && text.trim().length > 0; }
+
+  function mergeMessage(list, incoming) {
+    // Replace an optimistic local message (same cid) or a known id; otherwise append in time order.
+    for (var i = 0; i < list.length; i++) {
+      if ((incoming.cid && list[i].cid === incoming.cid) || (incoming.id && list[i].id === incoming.id)) {
+        list[i] = Object.assign({}, list[i], incoming);
+        return list;
+      }
+    }
+    list.push(Object.assign({}, incoming));
+    list.sort(function (a, b) { return a.ts - b.ts; });
+    return list;
+  }
+
+  root.ChatModel = {
+    stateLabel: stateLabel, rejectLabel: rejectLabel, formatTime: formatTime, groupMessages: groupMessages,
+    lastUserMessage: lastUserMessage, parseInline: parseInline, parseMarkdown: parseMarkdown,
+    presenceSummary: presenceSummary, shouldShowTyping: shouldShowTyping, connectionBanner: connectionBanner,
+    canSend: canSend, mergeMessage: mergeMessage,
+    wakeHint: wakeHint, wakeStatusText: wakeStatusText,
+    fmtMs: fmtMs, actLabel: actLabel, actGroupLabel: actGroupLabel, buildTimeline: buildTimeline, applyPatch: applyPatch,
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);
+
+// Panel chat UI. Runs inside the Figma plugin iframe; talks to the hub over WebSocket
+// and to the plugin main thread over parent.postMessage. Uses ChatModel (chat-model.js).
+(function () {
+  "use strict";
+  var M = window.ChatModel;
+  var HUB_URL = "ws://localhost:38451/plugin";
+  var HB_MS = 10000;            // app-level heartbeat (browsers hide protocol pings from pages)
+  var ACK_TIMEOUT_MS = 25000;   // silence this long = connection is dead
+  var READ_OPS = ["get_selection", "get_design", "get_page_nodes", "screenshot", "get_styles", "get_local_components", "get_viewport", "get_variables", "export_svg", "get_node_detail", "export_image", "search_nodes", "scan_design", "getReactions", "getComponentProperties", "get_css", "get_design_context", "get_component_map", "get_unmapped_components", "get_metadata", "search_design_system", "get_libraries", "get_annotations", "get_dev_status", "get_measurements", "get_handoff"];
+
+  if (/[?&]theme=dark/.test(location.search)) document.documentElement.classList.add("figma-dark");   // preview only
+
+  function rand(n) {
+    var a = new Uint8Array(Math.ceil(n / 2));
+    (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.floor(Math.random() * 256); });
+    return Array.prototype.map.call(a, function (b) { return (b < 16 ? "0" : "") + b.toString(16); }).join("").slice(0, n);
+  }
+
+  var instance = rand(12);      // identifies this plugin window to the hub (see duplicate-file handling)
+
+  var S = {
+    meta: null, ws: null, attempts: 0, retryTimer: null, hbTimer: null, lastFrameAt: 0, rtt: null,
+    conn: { state: "reconnecting", attempts: 0 }, hubVersion: null,
+    msgs: [], presence: null,
+    counters: { w: 0, r: 0, e: 0 }, log: [],
+    sheet: null, draftTimer: null, secretAsked: false, nodes: new Map(), settled: false, draftLoaded: false,
+    open: new Set(),            // ids of expanded operation rows / chains
+    wake: null, wakeConfirm: false,   // hook that lets a message wake an idle Claude session
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
+  function toMain(msg) { parent.postMessage({ pluginMessage: msg }, "*"); }
+  function sendToHub(obj) { if (S.ws && S.ws.readyState === 1) { S.ws.send(JSON.stringify(obj)); return true; } return false; }
+
+  var ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>';
+  var ICON_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+  // ── log / counters ────────────────────────────────────────────────────────
+  // Diagnostics go to the console only: operations are shown in the thread, not as raw log lines.
+  function addLog(text, cls) {
+    S.log.push({ ts: Date.now(), text: text, cls: cls || "" });
+    if (S.log.length > 120) S.log.shift();
+    if (cls === "err" && window.console) console.warn("[unifigma] " + text);
+  }
+
+  // ── transport ─────────────────────────────────────────────────────────────
+  function helloMessage() {
+    var h = { t: "hello", sessionId: S.meta.sessionId, instance: instance, fileName: S.meta.fileName, pages: S.meta.pages, currentPageId: S.meta.currentPageId };
+    if (S.meta.secret) h.secret = S.meta.secret;
+    return h;
+  }
+
+  function setConn(state) {
+    S.conn = { state: state, attempts: S.attempts };
+    renderHeader();
+    if (S.sheet === "info") renderInfo();
+  }
+
+  function startHeartbeat() {
+    stopHeartbeat();
+    S.hbTimer = setInterval(function () {
+      if (!S.ws || S.ws.readyState !== 1) return;
+      if (Date.now() - S.lastFrameAt > ACK_TIMEOUT_MS) { addLog("Hub im lặng quá lâu, nối lại", "err"); try { S.ws.close(); } catch (e) {} return; }
+      toMain({ type: "get-meta" });
+      sendToHub({ t: "hb", ts: Date.now(), fileName: S.meta.fileName, pages: S.meta.pages, currentPageId: S.meta.currentPageId });
+    }, HB_MS);
+  }
+  function stopHeartbeat() { clearInterval(S.hbTimer); S.hbTimer = null; }
+
+  function scheduleRetry() {
+    clearTimeout(S.retryTimer);
+    var delay = Math.min(250 * Math.pow(2, S.attempts), 5000) * (0.7 + Math.random() * 0.6);
+    S.attempts++;
+    setConn("reconnecting");
+    S.retryTimer = setTimeout(connect, delay);
+  }
+
+  function connect() {
+    clearTimeout(S.retryTimer);
+    if (!S.meta || !S.meta.sessionId) return;
+    if (!S.meta.secret && window.crypto && window.crypto.getRandomValues) return;   // wait for the secret round trip
+    if (S.ws && S.ws.readyState <= 1) return;
+    var sock;
+    try { sock = new WebSocket(HUB_URL); } catch (e) { scheduleRetry(); return; }
+    S.ws = sock;
+    sock.onopen = function () { sock.send(JSON.stringify(helloMessage())); };
+    sock.onmessage = function (ev) {
+      var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      S.lastFrameAt = Date.now();
+      onHubMessage(m);
+    };
+    sock.onclose = function () {
+      if (S.ws !== sock) return;
+      S.ws = null; stopHeartbeat();
+      if (S.conn.state === "rejected") return;   // do not hammer a hub that said no
+      scheduleRetry();
+    };
+    sock.onerror = function () { /* onclose follows */ };
+  }
+
+  function reconnect() {
+    S.attempts = 0;
+    if (S.conn.state === "rejected") S.conn = { state: "reconnecting", attempts: 0 };
+    setConn("reconnecting");
+    if (S.ws) { var old = S.ws; S.ws = null; stopHeartbeat(); try { old.close(); } catch (e) {} }
+    connect();
+  }
+
+  function onHubMessage(m) {
+    switch (m.t) {
+      case "welcome":
+        S.attempts = 0; S.hubVersion = m.version; setConn("connected");
+        addLog("Đã nối hub v" + m.version, "");
+        startHeartbeat();
+        S.msgs.forEach(function (x) { if (x.state === "pending") transmit(x); });   // resend what was typed offline
+        break;
+      case "hb-ack": if (m.ts) { S.rtt = Date.now() - m.ts; if (S.sheet === "info") renderInfo(); } break;
+      case "conflict": addLog("Id file trùng với cửa sổ khác, lấy id mới", ""); toMain({ type: "regen-session" }); break;
+      case "reject":
+        if (m.reason === "bad-secret") { S.conn = { state: "rejected", attempts: 0 }; addLog("Hub từ chối: sai bí mật của file", "err"); renderHeader(); }
+        break;
+      case "op":
+        addLog("→ " + m.operation + (m.page ? " @" + m.page : ""), "");
+        toMain({ id: m.id, operation: m.operation, params: m.params, page: m.page });
+        break;
+      case "chat.history":
+        m.messages.forEach(function (x) { S.msgs = M.mergeMessage(S.msgs, x); });
+        render(true);
+        break;
+      case "chat.msg": S.msgs = M.mergeMessage(S.msgs, m.msg); render(m.msg.from === "user"); break;
+      case "chat.state": S.msgs.forEach(function (x) { if (x.id === m.id) x.state = m.state; }); render(false); break;
+      case "wake.state": S.wake = m; S.wakeConfirm = false; renderHeader(); if (S.sheet === "info") renderInfo(); break;
+      case "chat.patch": S.msgs = M.applyPatch(S.msgs, m.id, m.fields); render(false); break;
+      case "chat.reject":
+        S.msgs.forEach(function (x) { if (m.cid && x.cid === m.cid) { x.state = "failed"; x.reason = m.reason; } });
+        addLog("Tin bị từ chối: " + m.reason, "err");
+        render(false);
+        break;
+      case "presence": S.presence = m; renderHeader(); if (S.sheet === "pick") renderPick(); render(false); break;
+    }
+  }
+
+  // ── sending ───────────────────────────────────────────────────────────────
+  function transmit(m) { sendToHub({ t: "chat.send", cid: m.cid, text: m.text }); }
+
+  function sendMessage() {
+    var input = $("input");
+    var text = input.value;
+    if (!M.canSend(text)) return;
+    var cid = "c" + rand(10);
+    var local = { id: "local-" + cid, cid: cid, from: "user", ts: Date.now(), text: text.trim(), state: "pending" };
+    S.msgs = M.mergeMessage(S.msgs, local);
+    input.value = ""; autoGrow(); updateSend(); saveDraft("");
+    transmit(local);
+    render(true);
+  }
+
+  function retry(m) {
+    m.cid = "c" + rand(10); m.state = "pending"; m.reason = null; m.ts = Date.now();
+    S.nodes.delete(m.id);
+    transmit(m);
+    render(true);
+  }
+
+  // ── rendering ─────────────────────────────────────────────────────────────
+  function inlineNodes(tokens) {
+    return tokens.map(function (t) {
+      if (t.t === "bold") return el("strong", "", t.v);
+      if (t.t === "code") return el("code", "", t.v);
+      if (t.t === "link") {
+        var a = el("a", "", t.v); a.href = t.href; a.rel = "noopener noreferrer";
+        a.addEventListener("click", function (e) { e.preventDefault(); window.open(t.href, "_blank"); });
+        return a;
+      }
+      return document.createTextNode(t.v);
+    });
+  }
+
+  function copyText(text, btn) {
+    function done() { btn.innerHTML = ICON_OK; setTimeout(function () { btn.innerHTML = ICON_COPY; }, 1200); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, fallback); return; }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      var ta = el("textarea"); ta.value = text; ta.style.cssText = "position:fixed;opacity:0;top:0;left:0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { addLog("Không chép được vào clipboard", "err"); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  function renderBlocks(text) {
+    var frag = document.createDocumentFragment();
+    M.parseMarkdown(text).forEach(function (b) {
+      if (b.type === "p") { var p = el("p"); inlineNodes(b.inline).forEach(function (n) { p.appendChild(n); }); frag.appendChild(p); }
+      else if (b.type === "ul" || b.type === "ol") {
+        var list = el(b.type);
+        b.items.forEach(function (it) { var li = el("li"); inlineNodes(it).forEach(function (n) { li.appendChild(n); }); list.appendChild(li); });
+        frag.appendChild(list);
+      } else if (b.type === "code") {
+        frag.appendChild(codeBlock(b.text));
+      }
+    });
+    return frag;
+  }
+
+  function codeBlock(text) {
+    var wrap = el("div", "codeblock"), pre = el("pre"), code = el("code", "", text);
+    pre.appendChild(code); wrap.appendChild(pre);
+    var btn = el("button", "copy"); btn.type = "button"; btn.setAttribute("aria-label", "Chép"); btn.innerHTML = ICON_COPY;
+    btn.addEventListener("click", function () { copyText(text, btn); });
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
+  // ── operations Claude sent to this file (quiet rows, like tool use in the Claude app) ──
+  var ICON_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+
+  // Expanding must not yank the thread to the bottom: the row you just touched has to stay put.
+  function toggleOpen(id) {
+    if (S.open.has(id)) S.open["delete"](id); else S.open.add(id);
+    S.holdScroll = true; render(false); S.holdScroll = false;
+  }
+
+  function statusMark(status) {
+    var m = el("span", "mark " + status);
+    if (status === "ok") m.innerHTML = ICON_OK;
+    return m;
+  }
+
+  function detailSection(title, text) {
+    var s = el("div", "detail-sec");
+    s.appendChild(el("div", "detail-title", title));
+    s.appendChild(codeBlock(text || "(trống)"));
+    return s;
+  }
+
+  function detailNode(a) {
+    var box = el("div", "act-detail");
+    box.appendChild(detailSection("Lệnh gửi tới Figma", a.detail && a.detail.in));
+    if (a.status !== "running") box.appendChild(detailSection(a.status === "error" ? "Lỗi" : "Kết quả", a.detail && a.detail.out));
+    var meta = [a.client, a.op, a.ms !== undefined && a.ms !== null ? M.fmtMs(a.ms) : null, a.page ? "trang " + a.page : null].filter(Boolean).join(" · ");
+    if (meta) box.appendChild(el("div", "detail-meta", meta));
+    return box;
+  }
+
+  function actHead(status, text, open, onClick) {
+    var head = el("button", "act-head"); head.type = "button";
+    head.setAttribute("aria-expanded", open ? "true" : "false");
+    head.appendChild(statusMark(status));
+    head.appendChild(el("span", "act-text", text));
+    var chev = el("span", "chev"); chev.innerHTML = ICON_CHEV; head.appendChild(chev);
+    head.addEventListener("click", onClick);
+    return head;
+  }
+
+  function actRow(a) {
+    var open = S.open.has(a.id);
+    var row = el("div", "act st-" + a.status + (open ? " open" : ""));
+    row.appendChild(actHead(a.status, M.actLabel(a), open, function () { toggleOpen(a.id); }));
+    if (open) row.appendChild(detailNode(a));
+    return row;
+  }
+
+  function actsNode(g) {
+    var sig = JSON.stringify([S.open.has(g.key), g.running, g.errors, g.acts.map(function (a) { return [a.id, a.status, a.ms, S.open.has(a.id)]; })]);
+    var cached = S.nodes.get(g.key);
+    if (cached && cached.sig === sig) return cached.el;
+    var node;
+    if (g.acts.length === 1) node = actRow(g.acts[0]);          // a lone operation: its row is the whole entry
+    else {
+      var open = S.open.has(g.key), tone = g.running ? "running" : g.errors ? "error" : "ok";
+      node = el("div", "act group st-" + tone + (open ? " open" : ""));
+      node.appendChild(actHead(tone, M.actGroupLabel(g), open, function () { toggleOpen(g.key); }));
+      if (open) { var list = el("div", "act-list"); g.acts.forEach(function (a) { list.appendChild(actRow(a)); }); node.appendChild(list); }
+    }
+    S.nodes.set(g.key, { sig: sig, el: node });
+    return node;
+  }
+
+  function keyOf(m) { return m.cid || m.id; }
+
+  function bubbleNode(item) {
+    var m = item.msg, key = keyOf(m);
+    var sig = [m.text, m.state, item.groupStart, item.groupEnd, m.from, m.origin].join("\u0001");
+    var cached = S.nodes.get(key);
+    if (cached && cached.sig === sig) return cached.el;
+    var row = el("div", "row " + (m.from === "user" ? "out" : "in") + (item.groupStart ? " gs" : "") + (item.groupEnd ? " ge" : "") + (S.settled && !cached ? " enter" : ""));
+    var b = el("div", "bubble" + (m.state === "failed" ? " failed" : ""));
+    b.appendChild(renderBlocks(m.text));
+    if (m.origin === "claude") {                 // a request typed in the Claude session, not in this panel
+      var stack = el("div", "stack");
+      stack.appendChild(el("div", "cap", "Từ phiên Claude"));
+      stack.appendChild(b);
+      row.appendChild(stack);
+    } else row.appendChild(b);
+    S.nodes.set(key, { sig: sig, el: row });
+    return row;
+  }
+
+  function statusNode(m) {
+    var label = m.state === "failed" ? (m.reason ? M.rejectLabel(m.reason) + ". " : "") + "Chạm để gửi lại" : M.stateLabel(m.state);
+    if (!label) return null;
+    var n = el("div", "status" + (m.state === "failed" ? " failed" : ""), label);
+    if (m.state === "failed") { n.setAttribute("role", "button"); n.tabIndex = 0; n.addEventListener("click", function () { retry(m); }); }
+    return n;
+  }
+
+  function emptyNode() {
+    var s = M.presenceSummary(S.presence), box = el("div", "empty");
+    if (s.tone === "none") {
+      box.appendChild(el("h2", "", "Chưa có cuộc trò chuyện"));
+      box.appendChild(el("p", "", "Chưa có phiên Claude nào nối với file này. Cứ nhắn trước: tin sẽ chờ đến khi có phiên."));
+    } else if (s.tone === "many") {
+      box.appendChild(el("h2", "", "Chọn phiên Claude"));
+      box.appendChild(el("p", "", "Có " + s.count + " phiên đang mở. Chọn phiên sẽ trò chuyện về file này."));
+      var cta = el("button", "cta", "Chọn phiên"); cta.type = "button"; cta.addEventListener("click", function () { openSheet("pick"); });
+      box.appendChild(cta);
+    } else {
+      box.appendChild(el("h2", "", "Nhắn cho Claude"));
+      box.appendChild(el("p", "", "Tin của bạn vào đúng phiên “" + s.title + "”, đang gắn với file này."));
+    }
+    return box;
+  }
+
+  function typingNode() {
+    var row = el("div", "row in gs ge typing"), b = el("div", "bubble");
+    b.appendChild(el("i")); b.appendChild(el("i")); b.appendChild(el("i"));
+    row.appendChild(b);
+    return row;
+  }
+
+  function render(forceBottom) {
+    var thread = $("thread");
+    var nearBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
+    var items = M.buildTimeline(S.msgs), lastUser = M.lastUserMessage(S.msgs), nodes = [];
+    if (!items.length) nodes.push(emptyNode());
+    items.forEach(function (it) {
+      if (it.kind === "time") { nodes.push(el("div", "time", M.formatTime(it.ts))); return; }
+      if (it.kind === "acts") { nodes.push(actsNode(it)); return; }
+      nodes.push(bubbleNode(it));
+      if (lastUser && it.msg === lastUser) { var st = statusNode(lastUser); if (st) nodes.push(st); }
+    });
+    if (M.shouldShowTyping(S.presence, S.msgs)) nodes.push(typingNode());
+    var keepTop = thread.scrollTop;
+    thread.replaceChildren.apply(thread, nodes);
+    if (S.holdScroll) thread.scrollTop = keepTop;
+    else if (forceBottom || nearBottom) thread.scrollTop = thread.scrollHeight;
+  }
+
+  function renderHeader() {
+    var s = M.presenceSummary(S.presence);
+    $("file").textContent = S.meta ? S.meta.fileName : "Đang chờ Figma…";
+    $("partner-dot").className = "dot " + (s.tone === "idle" || s.tone === "busy" || s.tone === "many" ? s.tone : "");
+    $("partner-text").textContent = s.tone === "none" || s.tone === "many" ? s.title : s.title + " · " + s.sub;
+    var conn = $("conn");
+    conn.className = "conn" + (S.conn.state === "connected" ? "" : S.conn.state === "rejected" || S.attempts > 10 ? " bad" : " warn");
+    var banner = M.connectionBanner({ state: S.conn.state, attempts: S.attempts }), bn = $("banner");
+    if (!banner) { bn.hidden = true; }
+    else {
+      bn.hidden = false; bn.className = "banner " + banner.tone; bn.textContent = banner.text;
+      if (banner.action) {
+        var b = el("button", "", banner.actionLabel); b.type = "button";
+        b.addEventListener("click", function () { toMain({ type: "regen-session" }); S.conn = { state: "reconnecting", attempts: 0 }; });
+        bn.appendChild(b);
+      }
+    }
+    var hint = M.wakeHint(s, S.wake), hb = $("hintbar");
+    if (!hint) hb.hidden = true;
+    else {
+      hb.hidden = false;
+      $("hint-text").textContent = hint.text;
+      var hbtn = $("hint-btn");
+      hbtn.hidden = !hint.action; hbtn.textContent = hint.actionLabel || "";
+    }
+    var placeholder = s.tone === "none" ? "Nhắn cho Claude (tin sẽ chờ phiên)" : "Nhắn cho Claude";
+    if ($("input").placeholder !== placeholder) $("input").placeholder = placeholder;
+  }
+
+  // ── sheets ────────────────────────────────────────────────────────────────
+  function baseName(p) { return p ? String(p).replace(/[\\/]+$/, "").split(/[\\/]/).pop() : ""; }
+
+  function renderPick() {
+    var body = $("pick-body"), clients = (S.presence && S.presence.clients) || [];
+    body.textContent = "";
+    if (!clients.length) {
+      body.appendChild(el("p", "hint", "Chưa có phiên Claude nào. Mở Claude trong thư mục dự án có UniFigma, rồi nhắn lại."));
+      return;
+    }
+    clients.forEach(function (c) {
+      var b = el("button", "item"); b.type = "button";
+      var tone = c.status === "busy" ? "busy" : c.status === "idle" ? "idle" : "";
+      b.appendChild(el("span", "dot " + tone));
+      var main = el("span", "main");
+      main.appendChild(el("span", "name", c.name || c.label));
+      var meta = [c.status === "busy" ? "đang xử lý" : c.status === "idle" ? "rảnh" : "đã nối", baseName(c.cwd), c.channel ? "Channels bật" : "tin đến khi gọi tool"].filter(Boolean).join(" · ");
+      main.appendChild(el("span", "meta", meta));
+      b.appendChild(main);
+      if (c.id === S.presence.targetId) { var tick = el("span", "tick"); tick.innerHTML = ICON_OK; b.appendChild(tick); }
+      b.addEventListener("click", function () { sendToHub({ t: "chat.pick", clientId: c.id }); closeSheets(); });
+      body.appendChild(b);
+    });
+    body.appendChild(el("p", "hint", "Chọn xong, các lệnh figma_* của phiên đó cũng chạy trên file này."));
+  }
+
+  function renderInfo() {
+    $("n-write").textContent = S.counters.w; $("n-read").textContent = S.counters.r; $("n-err").textContent = S.counters.e;
+    var st = { connected: "Đã kết nối", reconnecting: "Đang nối lại (" + S.attempts + ")", rejected: "Bị từ chối" }[S.conn.state] || S.conn.state;
+    $("kv-state").textContent = st;
+    $("kv-hub").textContent = S.hubVersion ? "v" + S.hubVersion + " · cổng 38451" : "chưa nối";
+    $("kv-rtt").textContent = S.rtt === null ? "-" : S.rtt + " ms";
+    $("kv-file").textContent = S.meta ? S.meta.sessionId : "-";
+    var w = S.wake;
+    $("wake-status").textContent = M.wakeStatusText(w);
+    $("wake-note").textContent = !w ? "Chưa nhận được trạng thái từ hub."
+      : w.error ? w.error
+      : w.installed ? "Đã thêm 2 hook (SessionStart, Stop) vào " + w.settingsFile + ". Phiên Claude mở trước đó cần mở lại để áp dụng."
+      : "Sẽ thêm 2 hook (SessionStart, Stop) vào " + w.settingsFile + " (có bản sao lưu, gỡ được). Nhờ đó tin gõ ở đây đánh thức được phiên Claude đang rảnh.";
+    var wb = $("wake-btn");
+    wb.hidden = !w;
+    wb.textContent = !w ? "" : w.installed ? (S.wakeConfirm ? "Xác nhận tắt" : "Tắt") : (S.wakeConfirm ? "Xác nhận bật" : (w.partial ? "Sửa" : "Bật"));
+  }
+
+  function openSheet(name) {
+    closeSheets();
+    S.sheet = name;
+    var sheet = $("sheet-" + name);
+    if (name === "pick") renderPick(); else renderInfo();
+    $("scrim").classList.add("show"); sheet.classList.add("show"); sheet.setAttribute("aria-hidden", "false");
+  }
+  function closeSheets() {
+    S.sheet = null; S.wakeConfirm = false;
+    $("scrim").classList.remove("show");
+    ["pick", "info"].forEach(function (n) { var s = $("sheet-" + n); s.classList.remove("show"); s.setAttribute("aria-hidden", "true"); });
+  }
+
+  // ── composer ──────────────────────────────────────────────────────────────
+  function autoGrow() { var i = $("input"); i.style.height = "auto"; i.style.height = Math.min(i.scrollHeight + 2, 112) + "px"; }
+  function updateSend() { $("send").disabled = !M.canSend($("input").value); }
+  function draftKey() { return "ui:draft:" + (S.meta ? S.meta.sessionId : "x"); }
+  function saveDraft(v) { clearTimeout(S.draftTimer); S.draftTimer = setTimeout(function () { toMain({ type: "storage-set", key: draftKey(), value: v === undefined ? $("input").value : v }); }, 400); }
+
+  $("input").addEventListener("input", function () { autoGrow(); updateSend(); saveDraft(); });
+  $("input").addEventListener("keydown", function (e) {
+    // Vietnamese IME (Telex/VNI) uses Enter to commit a composition; do not send then.
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); sendMessage(); }
+  });
+  $("send").addEventListener("click", sendMessage);
+  $("who").addEventListener("click", function () { openSheet("pick"); });
+  $("info").addEventListener("click", function () { openSheet("info"); });
+  $("scrim").addEventListener("click", closeSheets);
+  $("hint-btn").addEventListener("click", function () { openSheet("info"); });
+  $("wake-btn").addEventListener("click", function () {
+    if (!S.wake) return;
+    if (!S.wakeConfirm) { S.wakeConfirm = true; renderInfo(); return; }     // second tap confirms: it edits a settings file
+    S.wakeConfirm = false;
+    sendToHub({ t: S.wake.installed ? "wake.remove" : "wake.install" });
+    renderInfo();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheets(); });
+  $("reconnect").addEventListener("click", function () { reconnect(); });
+
+  // minimise: shrink the window to the top bar; the connection keeps running behind it
+  $("minimize").addEventListener("click", function () {
+    var app = $("app"), btn = $("minimize"), glyph = $("mini-glyph");
+    if (!S.mini) {
+      closeSheets();
+      S.restore = { w: window.innerWidth, h: window.innerHeight };
+      S.mini = true; app.classList.add("mini");
+      toMain({ type: "mini", on: true });
+      btn.setAttribute("aria-label", "Mở lại cửa sổ"); btn.title = "Mở lại";
+      glyph.setAttribute("d", "M7 7h10v10H7z");
+    } else {
+      S.mini = false; app.classList.remove("mini");
+      toMain({ type: "mini", on: false, width: S.restore && S.restore.w, height: S.restore && S.restore.h });
+      btn.setAttribute("aria-label", "Thu nhỏ cửa sổ"); btn.title = "Thu nhỏ";
+      glyph.setAttribute("d", "M6 17h12");
+    }
+  });
+
+  // corner grip -> ask the main thread to resize the window
+  (function () {
+    var grip = $("grip"), start = null, raf = 0;
+    grip.addEventListener("pointerdown", function (e) { grip.setPointerCapture(e.pointerId); start = { x: e.clientX, y: e.clientY, w: window.innerWidth, h: window.innerHeight }; });
+    grip.addEventListener("pointermove", function (e) {
+      if (!start || raf) return;
+      var w = start.w + (e.clientX - start.x), h = start.h + (e.clientY - start.y);
+      raf = requestAnimationFrame(function () { raf = 0; toMain({ type: "resize", width: w, height: h }); });
+    });
+    grip.addEventListener("pointerup", function () { start = null; });
+  })();
+
+  // ── main-thread messages ──────────────────────────────────────────────────
+  window.onmessage = function (event) {
+    var msg = event.data && event.data.pluginMessage;
+    if (!msg) return;
+
+    if (msg.type === "session-info") {
+      var first = !S.meta, idChanged = S.meta && S.meta.sessionId !== msg.sessionId;
+      S.meta = msg;
+      if (!msg.secret && !S.secretAsked && window.crypto && window.crypto.getRandomValues) { S.secretAsked = true; toMain({ type: "set-secret", secret: rand(48) }); }
+      if (msg.secret) S.secretAsked = false;
+      renderHeader();
+      if (first) { addLog("Phiên " + msg.sessionId + " (" + msg.fileName + ")", ""); toMain({ type: "storage-get", key: draftKey() }); }
+      if (idChanged) { S.msgs = []; S.nodes.clear(); render(true); reconnect(); }
+      else if (msg.secret && (!S.ws || S.ws.readyState > 1) && S.conn.state !== "rejected") connect();
+      else sendToHub({ t: "meta", fileName: S.meta.fileName, pages: S.meta.pages, currentPageId: S.meta.currentPageId });
+      return;
+    }
+    if (msg.type === "storage") {
+      if (msg.key === draftKey() && !S.draftLoaded) {
+        S.draftLoaded = true;
+        if (typeof msg.value === "string" && msg.value && !$("input").value) { $("input").value = msg.value; autoGrow(); updateSend(); }
+      }
+      return;
+    }
+    if (msg.type === "log") { addLog(msg.message, msg.level === "error" ? "err" : ""); return; }
+    if (!msg.id) return;
+
+    var isRead = READ_OPS.indexOf(msg.operation) >= 0;
+    if (msg.success) { if (isRead) S.counters.r++; else S.counters.w++; addLog("ok " + msg.id.slice(-6), ""); }
+    else { S.counters.e++; addLog("lỗi " + msg.id.slice(-6) + " " + msg.error, "err"); }
+    sendToHub({ t: "res", id: msg.id, success: msg.success, data: msg.data !== undefined ? msg.data : null, error: msg.error });
+    if (S.sheet === "info") renderInfo();
+  };
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || !S.meta) return;
+    if (!S.ws || S.ws.readyState > 1) { S.attempts = 0; connect(); return; }
+    if (Date.now() - S.lastFrameAt > ACK_TIMEOUT_MS) { addLog("Tỉnh dậy với kết nối cũ, nối lại", ""); reconnect(); }
+  });
+  window.addEventListener("online", function () { if (!S.ws || S.ws.readyState > 1) { S.attempts = 0; connect(); } });
+
+  renderHeader();
+  render(true);
+  setTimeout(function () { S.settled = true; }, 400);    // animate only bubbles that arrive after the first paint
+  toMain({ type: "ui-ready" });
+})();
+
+</script>
+</body>
+</html>

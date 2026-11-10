@@ -1,0 +1,88 @@
+{
+  "name": "unifigma",
+  "version": "3.3.0",
+  "description": "UniFigma: a local hub that lets AI work in Figma (vector drawing, UI, prototypes, handoff to code). TODO(positioning): final one-line pitch to be decided by the owner.",
+  "type": "module",
+  "bin": {
+    "unifigma": "./server/cli.js"
+  },
+  "files": [
+    "server/cli.js",
+    "server/index.js",
+    "server/env.js",
+    "server/bridge-server.js",
+    "server/code-executor.js",
+    "server/allowed-ops.js",
+    "server/icon-libraries.js",
+    "server/http-fetch.js",
+    "server/figma-proxy.js",
+    "server/tool-definitions.js",
+    "server/api-docs.js",
+    "server/docs/",
+    "plugin/code.js",
+    "plugin/manifest.json",
+    "plugin/ui.html",
+    "plugin/icon16.png",
+    "plugin/icon32.png",
+    "server/hub-client.js",
+    "server/hub/paths.js",
+    "server/hub/hub.js",
+    "server/hub/main.js",
+    "server/claude-session.js",
+    "server/transcript-tail.js",
+    "server/wake-hook.js",
+    "server/wake-install.js",
+    "server/hub/chat.js",
+    "server/hub/chat-store.js",
+    "server/hub/trust-store.js",
+    "server/hub/activity.js"
+  ],
+  "scripts": {
+    "start": "node server/index.js",
+    "build:plugin": "node scripts/build-plugin.js",
+    "dev": "node --watch scripts/build-plugin.js",
+    "hub": "node server/hub/main.js",
+    "test": "node scripts/build-plugin.js && node scripts/test-hub.mjs && node scripts/test-chat-hub.mjs && node scripts/test-activity.mjs && node scripts/test-chat-turns.mjs && node scripts/test-transcript.mjs && node scripts/test-wake.mjs && node scripts/test-rename.mjs && node scripts/test-vector-path.mjs && node scripts/test-vector-edit.mjs && node scripts/test-vector-tool.mjs && node scripts/test-vector-raster.mjs && node scripts/test-prototype.mjs && node scripts/test-parity.mjs && node scripts/test-html-import.mjs && node scripts/test-chat-model.mjs && node scripts/test-ui-smoke.mjs && node scripts/test-plugin-pages.mjs && node scripts/test-channel.mjs && node scripts/test-mcp-e2e.mjs && node scripts/test-chat-mcp.mjs",
+    "bench": "node scripts/bench-roundtrip.mjs",
+    "build": "node scripts/build-plugin.js",
+    "preview": "node scripts/preview-ui.mjs",
+    "wake:install": "node scripts/install-wake-hook.mjs",
+    "wake:remove": "node scripts/install-wake-hook.mjs --remove"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "ws": "^8.22.2"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "unifigma",
+    "figma",
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "claude-code",
+    "ai",
+    "design",
+    "figma-plugin",
+    "vector",
+    "prototype",
+    "design-to-code",
+    "ui-generation"
+  ],
+  "license": "MIT",
+  "author": "Ngoc Son",
+  "homepage": "https://github.com/phrngocson/UniFigma#readme",
+  "bugs": {
+    "url": "https://github.com/phrngocson/UniFigma/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phrngocson/UniFigma.git"
+  },
+  "private": true,
+  "devDependencies": {
+    "zod": "^4.6.7"
+  }
+}

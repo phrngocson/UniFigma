@@ -1,0 +1,14 @@
+{
+  "name": "UniFigma",
+  "id": "1614927480683426278",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "documentAccess": "dynamic-page",
+  "editorType": ["figma", "dev", "figjam"],
+  "permissions": ["teamlibrary"],
+  "networkAccess": {
+    "allowedDomains": ["ws://localhost:38451", "http://localhost:38451"],
+    "reasoning": "The plugin talks to a local MCP hub on port 38451 (WebSocket). All traffic stays on localhost; no external network access is made."
+  }
+}
