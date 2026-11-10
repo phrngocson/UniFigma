@@ -46,7 +46,7 @@
 
   // ── transport ─────────────────────────────────────────────────────────────
   function helloMessage() {
-    var h = { t: "hello", sessionId: S.meta.sessionId, instance: instance, fileName: S.meta.fileName, pages: S.meta.pages, currentPageId: S.meta.currentPageId };
+    var h = { t: "hello", app: "figma", sessionId: S.meta.sessionId, instance: instance, fileName: S.meta.fileName, pages: S.meta.pages, currentPageId: S.meta.currentPageId };
     if (S.meta.secret) h.secret = S.meta.secret;
     return h;
   }

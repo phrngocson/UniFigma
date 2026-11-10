@@ -139,6 +139,24 @@ const res3 = await rejects(k3.connect());
 await sleep(200);
 const after = await get(sp, "/health");
 assert("version mismatch triggers replacement attempt", spawned.length >= 1, res3 && res3.message);
+// ── adapters: the app field and the app-neutral names ──────────────────────
+console.log("\n# Adapters: app, doc, scopes");
+{
+  const p2 = await freePort(), h2 = mkdtempSync(join(tmpdir(), "fmcp-app-"));
+  const hub2 = await startHub({ port: p2, home: h2, version: "t" });
+  const plain = new FakePlugin({ port: p2, sessionId: "f1", fileName: "Design.fig", handler: echo }); await plain.connect();
+  const rive = new FakePlugin({ port: p2, sessionId: "r1", fileName: "Hero.riv", pages: [{ id: "a1", name: "Main artboard" }], app: "rive", neutral: true, handler: echo }); await rive.connect();
+  const bad = new FakePlugin({ port: p2, sessionId: "b1", fileName: "X", app: "Not Valid!", handler: echo }); await bad.connect();
+  const list = (await new HubClient({ home: h2, port: p2, version: "t" }).sessions()).sessions;
+  const by = (id) => list.find(s => s.id === id);
+  assert("a hello without app is a figma session", by("f1").app === "figma");
+  assert("doc and scopes mirror fileName and pages", by("f1").doc === "Design.fig" && by("f1").scopes.length === 1 && by("f1").scopes[0].name === "Page 1");
+  assert("a hello with app 'rive' is a rive session", by("r1").app === "rive");
+  assert("a plugin that only sends doc and scopes still fills fileName and pages", by("r1").fileName === "Hero.riv" && by("r1").pages[0].name === "Main artboard" && by("r1").scopes[0].id === "a1");
+  assert("an invalid app name is ignored, not trusted", by("b1").app === "figma");
+  for (const p of [plain, rive, bad]) try { p.close(); } catch { /* ignore */ }
+  await hub2.stop(); rmSync(h2, { recursive: true, force: true });
+}
 // Clean up whichever hub is running.
 try {
   const info = JSON.parse(readFileSync(join(home2, "hub.json"), "utf8"));

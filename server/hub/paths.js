@@ -7,7 +7,7 @@ import { mkdirSync, existsSync, cpSync, writeFileSync } from "node:fs";
 
 import { readEnv } from "../env.js";
 
-export const HUB_PROTOCOL = 5;
+export const HUB_PROTOCOL = 6;
 export const DEFAULT_PORT = 38451;
 
 const under = (dirName, dotName) =>

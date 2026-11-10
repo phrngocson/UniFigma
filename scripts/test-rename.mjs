@@ -12,7 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 import { readEnv } from "../server/env.js";
-import { migrateLegacyHome } from "../server/hub/paths.js";
+import { migrateLegacyHome, HUB_PROTOCOL } from "../server/hub/paths.js";
 import { detectChannelMode } from "../server/claude-session.js";
 import { installHook, removeHook, inspectHook, MARK } from "../server/wake-install.js";
 import { startHub } from "../server/hub/hub.js";
@@ -99,7 +99,7 @@ console.log("\n# A hub still running under the old name is replaced");
   await c.connect();
   const h = await health(port);
   const pkgVersion = JSON.parse(readFileSync(join(HERE, "..", "package.json"), "utf8")).version;
-  assert("the new client took the port: a separate hub process of this package version answers", h && h.pid !== process.pid && h.version === pkgVersion && h.protocol === 5, JSON.stringify(h));
+  assert("the new client took the port: a separate hub process of this package version answers", h && h.pid !== process.pid && h.version === pkgVersion && h.protocol === HUB_PROTOCOL, JSON.stringify(h));
   assert("the new hub lives in the new data folder", existsSync(join(newDir, "hub.json")));
   c.close();
   await stopHub(newDir);

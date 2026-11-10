@@ -1,0 +1,24 @@
+import fs from "node:fs";
+const rd = (f) => fs.readFileSync(f, "utf8").split("\r\n").join("\n");
+let s, f;
+const rep = (a, b) => { if (!s.includes(a)) throw new Error("missing " + a.slice(0, 60)); s = s.replace(a, b); };
+f = "D:/FigmaMCPself/server/hub/hub.js"; s = rd(f);
+rep('    this.fileName = "unknown";\n', '    this.app = "figma";             // which design/animation tool this adapter drives (figma, later rive)\n    this.fileName = "unknown";\n');
+rep('      id: s.id, fileName: s.fileName, connected: s.connected,\n      pages: s.pages, currentPageId: s.currentPageId,', '      id: s.id, app: s.app, fileName: s.fileName, connected: s.connected,\n      doc: s.fileName, scopes: s.pages,          // app-neutral names for the same data (fileName/pages stay for existing clients)\n      pages: s.pages, currentPageId: s.currentPageId,');
+rep('    if (typeof m.fileName === "string") session.fileName = m.fileName;\n    if (Array.isArray(m.pages)) session.pages = m.pages.map(p => ({ id: String(p.id), name: String(p.name) }));',
+  '    if (typeof m.app === "string" && /^[a-z][a-z0-9-]{0,23}$/.test(m.app)) session.app = m.app;\n    const name = typeof m.fileName === "string" ? m.fileName : (typeof m.doc === "string" ? m.doc : null);   // doc = app-neutral alias of fileName\n    if (name !== null) session.fileName = name;\n    const scopes = Array.isArray(m.pages) ? m.pages : (Array.isArray(m.scopes) ? m.scopes : null);        // scopes = alias of pages\n    if (scopes) session.pages = scopes.map(p => ({ id: String(p.id), name: String(p.name) }));');
+fs.writeFileSync(f, s);
+f = "D:/FigmaMCPself/server/hub/paths.js"; s = rd(f);
+rep("export const HUB_PROTOCOL = 5;", "export const HUB_PROTOCOL = 6;");
+fs.writeFileSync(f, s);
+f = "D:/FigmaMCPself/src/ui/ui.js"; s = rd(f);
+rep('var h = { t: "hello", sessionId: S.meta.sessionId,', 'var h = { t: "hello", app: "figma", sessionId: S.meta.sessionId,');
+fs.writeFileSync(f, s);
+f = "D:/FigmaMCPself/scripts/lib/fake-plugin.mjs"; s = rd(f);
+rep('constructor({ port, sessionId, fileName, pages, handler, origin, delayMs = 0, secret = null }) {', 'constructor({ port, sessionId, fileName, pages, handler, origin, delayMs = 0, secret = null, app = null, neutral = false }) {');
+rep('Object.assign(this, { port, sessionId, fileName, pages, handler: handler || (async () => ({})), origin, delayMs, secret });', 'Object.assign(this, { port, sessionId, fileName, pages, handler: handler || (async () => ({})), origin, delayMs, secret, app, neutral });');
+rep('        t: "hello", sessionId: this.sessionId, instance: this.instance, fileName: this.fileName,\n        pages: this.pages, currentPageId: this.pages[0].id,', '        t: "hello", sessionId: this.sessionId, instance: this.instance,\n        ...(this.app ? { app: this.app } : {}),\n        ...(this.neutral ? { doc: this.fileName, scopes: this.pages } : { fileName: this.fileName, pages: this.pages }),\n        currentPageId: this.pages[0].id,');
+fs.writeFileSync(f, s);
+f = "D:/FigmaMCPself/package.json"; s = rd(f);
+rep('"version": "3.3.0"', '"version": "3.4.0"');
+fs.writeFileSync(f, s);

@@ -20,6 +20,7 @@ const DEFAULT_OP_TIMEOUT = 60_000;
 class Session {
   constructor(id) {
     this.id = id;
+    this.app = "figma";             // which design/animation tool this adapter drives (figma, later rive)
     this.fileName = "unknown";
     this.pages = [];
     this.currentPageId = null;
@@ -71,7 +72,8 @@ export async function startHub(opts = {}) {
 
   function describe(s) {
     return {
-      id: s.id, fileName: s.fileName, connected: s.connected,
+      id: s.id, app: s.app, fileName: s.fileName, connected: s.connected,
+      doc: s.fileName, scopes: s.pages,          // app-neutral names for the same data (fileName/pages stay for existing clients)
       pages: s.pages, currentPageId: s.currentPageId,
       pending: s.pending.size,
       lastSeenAgoMs: s.lastSeen ? Date.now() - s.lastSeen : null,
@@ -272,8 +274,11 @@ export async function startHub(opts = {}) {
   }
 
   function applyMeta(session, m) {
-    if (typeof m.fileName === "string") session.fileName = m.fileName;
-    if (Array.isArray(m.pages)) session.pages = m.pages.map(p => ({ id: String(p.id), name: String(p.name) }));
+    if (typeof m.app === "string" && /^[a-z][a-z0-9-]{0,23}$/.test(m.app)) session.app = m.app;
+    const name = typeof m.fileName === "string" ? m.fileName : (typeof m.doc === "string" ? m.doc : null);   // doc = app-neutral alias of fileName
+    if (name !== null) session.fileName = name;
+    const scopes = Array.isArray(m.pages) ? m.pages : (Array.isArray(m.scopes) ? m.scopes : null);        // scopes = alias of pages
+    if (scopes) session.pages = scopes.map(p => ({ id: String(p.id), name: String(p.name) }));
     if (typeof m.currentPageId === "string") session.currentPageId = m.currentPageId;
   }
 

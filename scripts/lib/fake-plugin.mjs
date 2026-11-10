@@ -5,8 +5,8 @@
 import WebSocket from "ws";
 
 export class FakePlugin {
-  constructor({ port, sessionId, fileName, pages, handler, origin, delayMs = 0, secret = null }) {
-    Object.assign(this, { port, sessionId, fileName, handler: handler || (async () => ({})), origin, delayMs, secret });
+  constructor({ port, sessionId, fileName, pages, handler, origin, delayMs = 0, secret = null, app = null, neutral = false }) {
+    Object.assign(this, { port, sessionId, fileName, handler: handler || (async () => ({})), origin, delayMs, secret, app, neutral });
     this.pages = pages || [{ id: "0:1", name: "Page 1" }];
     this.executed = [];            // opIds actually run (for duplicate checks)
     this.done = new Map();         // opId -> response (LRU-ish)
@@ -28,8 +28,10 @@ export class FakePlugin {
       const ws = new WebSocket(`ws://127.0.0.1:${this.port}/plugin`, { headers });
       this.ws = ws;
       ws.on("open", () => ws.send(JSON.stringify({
-        t: "hello", sessionId: this.sessionId, instance: this.instance, fileName: this.fileName,
-        pages: this.pages, currentPageId: this.pages[0].id,
+        t: "hello", sessionId: this.sessionId, instance: this.instance,
+        ...(this.app ? { app: this.app } : {}),
+        ...(this.neutral ? { doc: this.fileName, scopes: this.pages } : { fileName: this.fileName, pages: this.pages }),
+        currentPageId: this.pages[0].id,
         ...(this.secret ? { secret: this.secret } : {}),
       })));
       ws.on("message", (raw) => {

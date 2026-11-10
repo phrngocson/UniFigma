@@ -1,3 +1,8 @@
+## 3.4.0 - Adapter groundwork
+
+- Hub protocol 6: sessions carry `app` (default `figma`; the Figma plugin now says so) and the app-neutral names `doc` and `scopes`, mirrors of `fileName` and `pages` (both spellings are accepted in hello; both are listed). Invalid `app` values are ignored.
+- `docs/ADAPTERS.md`: the contract for another adapter (UniRive later). Nothing for Rive is implemented.
+
 ## 3.3.0 - Official-MCP parity
 
 Compared with Figma's official MCP tool list; everything that can run in a plugin was added. The rest is listed in `figma_docs { section: "parity" }`.
