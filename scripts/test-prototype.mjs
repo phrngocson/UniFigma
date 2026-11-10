@@ -125,6 +125,8 @@ console.log("\n# auto_wire, flow, lint");
   const r = await runPrototype({ action: "auto_wire", links: [{ from: { frame: "Home", name: "Open settings" }, to: "Settings", transition: { type: "DISSOLVE", duration: 0.2 } }], back: { name: "Back" } }, send);
   assert("auto_wire resolves layers by name and adds Back actions", r.wired === 2 && btn.reactions[0].actions[0].destinationId === settings.id && back.reactions[0].actions[0].type === "BACK", J(r));
   assert("it ends with an undo checkpoint request", calls.some(c => c[0] === "vector_commit"));
+  await runPrototype({ action: "auto_wire", defaults: { mode: "replace" }, links: [{ from: { frame: "Home", name: "Open settings" }, to: "Settings" }] }, send);
+  assert("defaults.mode replace makes re-running auto_wire idempotent", btn.reactions.length === 1, String(btn.reactions.length));
   let msg = ""; try { await runPrototype({ action: "auto_wire", links: [{ from: { frame: "Home", name: "Missing" }, to: "Settings" }] }, send); } catch (e) { msg = e.message; }
   assert("a link whose layer is missing says which and what was done", /links\[0\].*no layer named "Missing"/.test(msg), msg);
   const dupLayer = mk("RECTANGLE", { name: "Open settings" }); home.appendChild(dupLayer);

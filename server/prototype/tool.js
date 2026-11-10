@@ -49,7 +49,7 @@ const handlers = {
       try {
         const id = await resolveSource(send, idx, l.from);
         const reaction = buildReaction({ trigger: "click", do: "navigate", ...a.defaults, ...l, to: resolveFrame(idx, l.to) });
-        await send("proto_connect", { id, reactions: [reaction], mode: l.mode || a.mode || "add" });
+        await send("proto_connect", { id, reactions: [reaction], mode: l.mode || (a.defaults && a.defaults.mode) || a.mode || "add" });
         done.push({ from: id, to: l.to });
       } catch (e) { throw new Error(`links[${i}]: ${e.message}. Wired before the failure: ${JSON.stringify(done)}`); }
     }
