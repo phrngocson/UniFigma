@@ -1,7 +1,7 @@
 {
   "name": "unifigma",
-  "version": "3.4.0",
-  "description": "UniFigma: a local hub that lets AI work in Figma (vector drawing, UI, prototypes, handoff to code). TODO(positioning): final one-line pitch to be decided by the owner.",
+  "version": "3.5.0",
+  "description": "UniFigma: a local gateway for AI to work inside Figma - precise vector drawing, prototypes, design to code and back, all on your machine.",
   "type": "module",
   "bin": {
     "unifigma": "./server/cli.js"
@@ -32,6 +32,7 @@
     "server/transcript-tail.js",
     "server/wake-hook.js",
     "server/wake-install.js",
+    "server/wake-auto.js",
     "server/hub/chat.js",
     "server/hub/chat-store.js",
     "server/hub/trust-store.js",

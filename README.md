@@ -1,6 +1,6 @@
 # UniFigma
 
-> **TODO(định vị):** câu giới thiệu chính thức do chủ dự án chốt sau. Tạm thời: *cổng cục bộ để AI làm việc trong Figma*: vẽ vecto, dựng UI, nguyên mẫu, bàn giao cho code.
+> **UniFigma là cổng cục bộ để AI làm việc trong Figma:** vẽ vecto chính xác, dựng và nối nguyên mẫu, đưa thiết kế sang code (và ngược lại), ngay trên máy anh, không gửi file lên đâu cả.
 
 Dự án của Ngọc Sơn. Chạy hoàn toàn trên máy: một **hub** nền nối plugin trong Figma Desktop với các phiên Claude (Claude Code, app Claude desktop).
 
@@ -42,7 +42,7 @@ Cửa sổ plugin cho thấy những gì diễn ra trong file, theo từng phiê
 - **Lệnh gửi tới Figma** thành các dòng đọc được ("Đã gửi lệnh tới Figma · Tạo FRAME "Card" >"), gập theo chuỗi; bấm để xem gói lệnh và kết quả.
 - **Câu trả lời cuối** của lượt đóng chuỗi.
 
-Tin gõ ở panel tới Claude bằng ba đường: (1) **Channels** nếu phiên chạy với `--dangerously-load-development-channels server:unifigma`; (2) **hook đánh thức** (panel > sheet "Kết nối" > "Nhận tin khi Claude rảnh" > Bật, hoặc `npm run wake:install`) đánh thức phiên đang rảnh; (3) nếu không, tin đi kèm kết quả lệnh `figma_*` kế tiếp. Claude trả lời bằng `figma_reply`. Hộp thoại quyền của tool luôn ở lại terminal/app.
+Tin gõ ở panel tới Claude bằng ba đường: (1) **Channels** nếu phiên chạy với `--dangerously-load-development-channels server:unifigma`; (2) **hook đánh thức** (**mặc định bật**: hub tự cài khi khởi động, có sao lưu `settings.json`; tắt trong panel > "Kết nối" > "Nhận tin khi Claude rảnh", hoặc đặt `UNIFIGMA_WAKE=off`) đánh thức phiên đang rảnh; (3) nếu không, tin đi kèm kết quả lệnh `figma_*` kế tiếp. Claude trả lời bằng `figma_reply`. Hộp thoại quyền của tool luôn ở lại terminal/app.
 
 Dữ liệu panel (lịch sử, tin cậy, trạng thái hook) nằm ở `%LOCALAPPDATA%\UniFigma`, ngoài repo. Chỉ những lượt đã chạm vào file mới được sao chép vào panel của file đó.
 

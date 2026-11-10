@@ -1,3 +1,8 @@
+## 3.5.0 - Positioning, wake hook on by default
+
+- One-line pitch fixed (README, package description): a local gateway for AI to work inside Figma.
+- Wake hooks are installed by the hub on start unless switched off (panel button remembers it in `wake-optout.json`; `UNIFIGMA_WAKE=off`). Only the real hub process does this, never the tests.
+
 ## 3.4.0 - Adapter groundwork
 
 - Hub protocol 6: sessions carry `app` (default `figma`; the Figma plugin now says so) and the app-neutral names `doc` and `scopes`, mirrors of `fileName` and `pages` (both spellings are accepted in hello; both are listed). Invalid `app` values are ignored.

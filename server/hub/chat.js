@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inspectHook, installHook, removeHook, defaultSettingsFile } from "../wake-install.js";
+import { setOptOut } from "../wake-auto.js";
 
 export const CHAT_LIMITS = { maxBytes: 8192, replyMaxBytes: 32768, burst: 5, windowMs: 10_000, historyN: 200 };
 
@@ -234,6 +235,7 @@ export function createChat({ home, sessions, clients, send, persist = true, limi
         let error = null;
         try { if (m.t === "wake.install") installHook({ file: settingsFile, hookPath }); else removeHook({ file: settingsFile }); }
         catch (e) { error = e.message; }
+        if (!error && persist) setOptOut(home, m.t === "wake.remove");     // removing by hand means: do not put it back on the next start
         hookState = inspectHook(settingsFile);
         pushWakeState(error);
         break;

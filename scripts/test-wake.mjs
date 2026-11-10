@@ -219,6 +219,28 @@ await hub.stop();
 const noHub = await run("sess-real");
 assert("with the hub stopped the hook exits 0, silently", noHub.code === 0 && noHub.err === "", JSON.stringify(noHub));
 
+// ── default-on install (hub process only) ─────────────────────────────────
+console.log("\n# Default-on hook");
+{
+  const { ensureWakeHook, setOptOut, optOutFile } = await import("../server/wake-auto.js");
+  const home = mkdtempSync(join(tmpdir(), "fmcp-auto-")), settings = join(home, "settings.json"), hookPath = join(home, "wake-hook.js");
+  writeFileSync(settings, JSON.stringify({ model: "x", hooks: { Stop: [{ hooks: [{ type: "command", command: "echo mine" }] }] } }));
+  const r1 = ensureWakeHook({ home, hookPath, settingsFile: settings, env: {} });
+  const after = JSON.parse(readFileSync(settings, "utf8"));
+  assert("installs when missing, keeps the owner's own hooks and keys, writes a backup", r1.action === "installed" && inspectHook(settings).installed && after.model === "x" && after.hooks.Stop.length === 2 && existsSync(r1.backup));
+  assert("a second start changes nothing", ensureWakeHook({ home, hookPath, settingsFile: settings, env: {} }).action === "already");
+  removeHook({ file: settings }); setOptOut(home, true);
+  assert("after the owner removed it, it is not put back", ensureWakeHook({ home, hookPath, settingsFile: settings, env: {} }).action === "opted-out" && !inspectHook(settings).installed);
+  setOptOut(home, false);
+  assert("switching it on again clears the opt-out", !existsSync(optOutFile(home)) && ensureWakeHook({ home, hookPath, settingsFile: settings, env: {} }).action === "installed");
+  removeHook({ file: settings });
+  assert("UNIFIGMA_WAKE=off disables the automatic install", ensureWakeHook({ home, hookPath, settingsFile: settings, env: { UNIFIGMA_WAKE: "off" } }).action === "disabled-by-env" && !inspectHook(settings).installed);
+  writeFileSync(settings, "{ not json");
+  const bad = ensureWakeHook({ home, hookPath, settingsFile: settings, env: {} });
+  assert("a settings file that is not valid JSON is left untouched", bad.action === "skipped" && readFileSync(settings, "utf8") === "{ not json");
+  rmSync(home, { recursive: true, force: true });
+}
+
 P.close();
 console.log(`\n${passed + failed} tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
