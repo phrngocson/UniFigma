@@ -80,7 +80,11 @@ handlers.vector_create = async function (params) {
     parent.appendChild(node);
     node.x = params.x !== undefined ? params.x : 0;
     node.y = params.y !== undefined ? params.y : 0;
-    await applyVectorStyle(node, params);
+    // A new Figma vector carries a default 1px black stroke. Say fill only and you get fill only (and vice versa).
+    var style = Object.assign({}, params);
+    if (style.fills !== undefined && style.strokes === undefined) style.strokes = [];
+    if (style.strokes !== undefined && style.fills === undefined) style.fills = [];
+    await applyVectorStyle(node, style);
   } catch (e) {
     try { node.remove(); } catch (e2) {}
     throw e;

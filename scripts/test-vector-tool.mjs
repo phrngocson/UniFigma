@@ -37,6 +37,7 @@ function mkVector() {
   const v = mkNode("VECTOR");
   v.vectorNetwork = { vertices: [], segments: [], regions: [] };
   v.clone = function () { const c = mkVector(); c.vectorNetwork = JSON.parse(JSON.stringify(this.vectorNetwork)); c.relativeTransform = JSON.parse(JSON.stringify(this.relativeTransform)); c.width = this.width; c.height = this.height; if (this.parent) this.parent.appendChild(c); return c; };
+  v.strokes = [{ type: "SOLID", color: { r: 0, g: 0, b: 0 } }];   // Figma gives every new vector a 1px black stroke
   v.setVectorNetworkAsync = async function (net) {
     calls.push(["setVectorNetworkAsync", net]);
     // Figma recomputes the box and re-bases vertices; emulate by min-shifting
@@ -76,6 +77,9 @@ console.log("\n# draw_path / draw_shape");
   assert("the fill went through setFillsAsync with a SOLID paint", J(node.fills[0].color) === J({ r: 1, g: 0, b: 0 }) && node.fills[0].type === "SOLID", J(node.fills));
   assert("a closed path makes a region", net.regions && net.regions[0].loops[0].length === 3);
   assert("name is applied", node.name === "tri");
+  assert("fill only means no stroke (the default black outline is removed)", node.strokes.length === 0, J(node.strokes));
+  const lineOnly = await runVector({ action: "draw_path", d: "M 0 0 L 50 0", stroke: "#111111", strokeWeight: 3 }, send);
+  assert("stroke only means no fill", nodes[lineOnly.id].fills.length === 0 && nodes[lineOnly.id].strokes.length === 1, J(nodes[lineOnly.id].fills));
 
   const star = await runVector({ action: "draw_shape", shape: "star", cx: 0, cy: 0, outer: 50, points: 5, x: 400, y: 20, strokes: "#000000", strokeWeight: 2 }, send);
   const sn = nodes[star.id];
